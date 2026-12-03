@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AiqynAI — Политика конфиденциальности / Privacy Policy</title>
+<style>
+  :root { color-scheme: light dark; --bg: #FAF9F6; --fg: #141413; --muted: #6E6D68; --line: #E5E4DF; --accent: #2563EB; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #141413; --fg: #F2F1EC; --muted: #A3A29D; --line: #2E2D2A; --accent: #93C5FD; } }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 40px 20px 64px; }
+  h1 { font-size: 28px; line-height: 1.25; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 32px 0 8px; }
+  p, li { color: var(--fg); }
+  .meta { color: var(--muted); margin: 0 0 24px; }
+  nav { display: flex; gap: 16px; margin-bottom: 24px; }
+  a { color: var(--accent); }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 48px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+<nav><a href="#ru">Русский</a><a href="#en">English</a></nav>
+
+<section id="ru" lang="ru">
+<h1>Политика конфиденциальности AiqynAI</h1>
+<p class="meta">Действует с 27 ноября 2026 г. · Разработчик: Daniyar Chemerbayev · Контакт: <a href="mailto:dchemerbayev@gmail.com">dchemerbayev@gmail.com</a></p>
+
+<p>AiqynAI — мобильное приложение для подготовки к ЕНТ и поступлению в вузы Казахстана и мира. Мы собираем минимум данных: аккаунтов, рекламы и трекинга в приложении нет.</p>
+
+<h2>1. Данные, которые хранятся только на твоём устройстве</h2>
+<p>Имя (как ты его ввёл), класс, профильные предметы, целевой вуз, баллы в Матчере, прогресс (XP, монеты, стрик, результаты тестов и батлов), язык, настройки напоминаний и фото профиля. Эти данные хранятся в памяти приложения на устройстве и не отправляются нам — кроме случаев, описанных в разделах 2 и 3. Удалить их можно, удалив приложение.</p>
+
+<h2>2. Данные, которые передаются для работы ИИ-ментора</h2>
+<p>ИИ-функции работают только после твоего явного согласия в приложении. Согласие можно отозвать в разделе «Профиль → Данные и конфиденциальность».</p>
+<table>
+  <tr><th>Что передаётся</th><th>Кому и зачем</th></tr>
+  <tr><td>Текст сообщений в чате, история текущего диалога (до 12 сообщений), имя, класс, профильные предметы, целевой вуз, справочные данные о вузах</td><td>Через наш сервер (Supabase Edge Functions) сервису <strong>Google Gemini API</strong> (Google LLC, США) — чтобы сгенерировать ответ.</td></tr>
+  <tr><td>Голосовая запись (только когда ты нажимаешь кнопку микрофона)</td><td>Через наш сервер сервису <strong>Google Gemini API</strong> — чтобы распознать речь и превратить её в текст.</td></tr>
+  <tr><td>IP-адрес</td><td>Наш сервер временно использует его в оперативной памяти, чтобы ограничить число запросов и защитить сервис от злоупотреблений. Мы его не сохраняем.</td></tr>
+</table>
+<p>Мы не храним твои сообщения и голосовые записи на своём сервере. Google обрабатывает переданные данные по <a href="https://ai.google.dev/gemini-api/terms">условиям Gemini API</a> и <a href="https://policies.google.com/privacy">политике конфиденциальности Google</a>; в зависимости от уровня обслуживания Gemini API Google может использовать запросы для улучшения своих сервисов. Инфраструктура сервера — <a href="https://supabase.com/privacy">Supabase</a>. Данные могут передаваться и обрабатываться за пределами Казахстана (в США, Южной Корее и других странах, где находятся серверы этих компаний).</p>
+<p>Не пиши в чат пароли, номера документов и другие чувствительные данные.</p>
+
+<h2>3. Лидерборд (только по твоему желанию)</h2>
+<p>Если ты нажмёшь «Участвовать» в Лидерборде, на наш сервер (Supabase) отправятся твоё имя, XP и уровень. Они хранятся под случайным идентификатором, созданным на твоём устройстве, и видны другим ученикам в рейтинге. Нажми «Выйти из рейтинга» — и запись удалится с сервера. Имена проверяются фильтром, а на любое имя можно пожаловаться: после нескольких жалоб оно скрывается.</p>
+
+<h2>4. Уведомления и микрофон</h2>
+<p>Напоминания — локальные уведомления, которые создаёт само приложение на устройстве; мы не используем push-сервисы для рассылок. Доступ к микрофону запрашивается только для голосового ввода и используется только пока идёт запись.</p>
+
+<h2>5. Чего мы не делаем</h2>
+<ul>
+  <li>Не продаём и не передаём данные для рекламы.</li>
+  <li>Не используем рекламные идентификаторы и трекинг между приложениями.</li>
+  <li>Не создаём аккаунты, не собираем email или телефон и не отправляем фото профиля.</li>
+</ul>
+
+<h2>6. Дети и подростки</h2>
+<p>Приложение предназначено для школьников от 13 лет и абитуриентов. Если тебе меньше 13 лет, пользуйся ИИ-функциями только вместе с родителем или законным представителем.</p>
+
+<h2>7. Источники данных о вузах</h2>
+<p>Справочная информация о вузах мира (страна, город, рейтинги, стоимость обучения) основана на данных UniPage. Проходные баллы и требования в приложении — ориентир, а не официальная информация. Сверяйся с сайтами вузов, НЦТ и МНВО РК.</p>
+
+<h2>8. Твои права и связь с нами</h2>
+<p>Ты можешь в любой момент отозвать согласие на работу ИИ, удалить данные (удалив приложение) или написать нам с вопросом: <a href="mailto:dchemerbayev@gmail.com">dchemerbayev@gmail.com</a>. Мы обновим эту страницу, если что-то изменится, и укажем новую дату.</p>
+</section>
+
+<hr>
+
+<section id="en" lang="en">
+<h1>AiqynAI Privacy Policy</h1>
+<p class="meta">Effective November 27, 2026 · Developer: Daniyar Chemerbayev · Contact: <a href="mailto:dchemerbayev@gmail.com">dchemerbayev@gmail.com</a></p>
+
+<p>AiqynAI is a mobile app that helps students prepare for the UNT and for admission to universities in Kazakhstan and worldwide. We collect as little data as possible: the app has no accounts, no ads and no tracking.</p>
+
+<h2>1. Data that stays on your device</h2>
+<p>Your name (as you entered it), grade, profile subjects, target university, Matcher scores, progress (XP, coins, streak, quiz and battle results), language, reminder settings and profile photo. This data is stored in the app on your device and is not sent to us, except as described in sections 2 and 3. Deleting the app deletes it.</p>
+
+<h2>2. Data shared to power the AI mentor</h2>
+<p>AI features work only after you explicitly agree in the app. You can withdraw consent at any time under “Profile → Data &amp; privacy”.</p>
+<table>
+  <tr><th>What is shared</th><th>With whom and why</th></tr>
+  <tr><td>Chat messages, the current conversation (up to 12 messages), name, grade, profile subjects, target university, reference data about universities</td><td>Through our server (Supabase Edge Functions) to the <strong>Google Gemini API</strong> (Google LLC, USA) to generate the answer.</td></tr>
+  <tr><td>Voice recordings (only when you tap the microphone button)</td><td>Through our server to the <strong>Google Gemini API</strong> to transcribe speech to text.</td></tr>
+  <tr><td>IP address</td><td>Used briefly in our server's memory to limit request rates and prevent abuse. We do not store it.</td></tr>
+</table>
+<p>We do not store your messages or recordings on our server. Google processes the submitted data under the <a href="https://ai.google.dev/gemini-api/terms">Gemini API Terms</a> and the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>; depending on the Gemini API service tier, Google may use requests to improve its services. Our server runs on <a href="https://supabase.com/privacy">Supabase</a>. Data may be transferred to and processed outside Kazakhstan (in the USA, South Korea and other countries where these providers operate).</p>
+<p>Please do not share passwords, ID numbers or other sensitive information in the chat.</p>
+
+<h2>3. Leaderboard (only if you choose to join)</h2>
+<p>If you tap “Join” on the Leaderboard, your name, XP and level are sent to our server (Supabase). They are stored under a random identifier created on your device and are visible to other students in the ranking. Tap “Leave the leaderboard” and the entry is deleted from the server. Names pass a filter, and any name can be reported; after several reports it is hidden.</p>
+
+<h2>4. Notifications and microphone</h2>
+<p>Reminders are local notifications scheduled by the app on your device; we do not send marketing pushes. Microphone access is requested only for voice input and used only while you are recording.</p>
+
+<h2>5. What we never do</h2>
+<ul>
+  <li>Sell your data or share it for advertising.</li>
+  <li>Use advertising identifiers or track you across apps.</li>
+  <li>Create accounts, collect your email or phone number, or upload your profile photo.</li>
+</ul>
+
+<h2>6. Children and teens</h2>
+<p>The app is intended for students aged 13 and older. If you are under 13, use the AI features only together with a parent or legal guardian.</p>
+
+<h2>7. University data sources</h2>
+<p>Reference information about universities worldwide (country, city, rankings, tuition) is based on UniPage data. Cutoff scores and requirements shown in the app are estimates, not official information — always check the university's website and official sources.</p>
+
+<h2>8. Your rights and contact</h2>
+<p>You can withdraw AI consent at any time, delete your data by deleting the app, or contact us: <a href="mailto:dchemerbayev@gmail.com">dchemerbayev@gmail.com</a>. If this policy changes, we will update this page and its effective date.</p>
+</section>
+</main>
+</body>
+</html>

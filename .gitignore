@@ -8,3 +8,21 @@ android/
 .env.local
 *.log
 expo-env.d.ts
+
+# macOS
+.DS_Store
+
+# Supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+
+# Apple signing / store keys and build outputs — never commit
+*.p8
+*.p12
+*.mobileprovision
+*.ipa
+*.apk
+*.aab
+
+# Raw UniPage export: kept locally, not published (rebuild input for scripts/build-universities.mjs)
+unipage_universities.csv

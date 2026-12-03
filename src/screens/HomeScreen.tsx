@@ -1,39 +1,61 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, View, type TextInputInstance } from 'react-native';
+import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatInput } from '@/components/ChatInput';
 import { ChatThread, type ChatMessage } from '@/components/ChatThread';
 import { Orb } from '@/components/Orb';
 import { PrimaryButton } from '@/components/ui';
 import { getCombo } from '@/data/combos';
-import { getUniversity } from '@/data/universities';
+import { resolveTarget } from '@/data/target';
 import { useMascot } from '@/hooks/useMascot';
 import { useRagdoll } from '@/hooks/useRagdoll';
 import { useVoiceInput, type VoiceError } from '@/hooks/useVoiceInput';
 import { useLang, useT, type StringKey } from '@/i18n';
-import { isAbortError, streamChat, type ChatTurn } from '@/lib/ai';
+import { isAIConfigured, isAbortError, streamChat, type ChatTurn } from '@/lib/ai';
+import { ensureAIConsent } from '@/lib/consent';
+import { todayKey } from '@/lib/date';
+import { FREE_DAILY_QUESTIONS, questionsLeft } from '@/lib/subscription';
+import { universityFacts } from '@/lib/uniKnowledge';
 import type { Mood } from '@/lib/mascot';
 import { useUserStore } from '@/store/userStore';
 import { colors, radius } from '@/theme';
+import { GlassIconButton } from '@/components/Glass';
 
 const ORB_SIZE = 184;
 const HEAD_SCALE = 0.3;
 /** Vertical centre of the floating orb head in chat mode. */
 const HEAD_CENTER_Y = 30;
 const CHAT_TOP_INSET = 64;
+/** Space between the top of the keyboard and the message field. */
+const KEYBOARD_GAP = 10;
 const MOOD_CYCLE: (Mood | null)[] = ['happy', 'hungry', 'critical', null];
 
 let msgSeq = 0;
 const newId = () => `m${Date.now().toString(36)}${(msgSeq++).toString(36)}`;
 
-export function HomeScreen({ onSwipeLockChange }: { onSwipeLockChange: (locked: boolean) => void }) {
+export function HomeScreen({
+  onSwipeLockChange,
+  autoAsk,
+  autoFocus,
+}: {
+  onSwipeLockChange: (locked: boolean) => void;
+  autoAsk?: string;
+  /** Screenshot mode: open the keyboard after the auto question. */
+  autoFocus?: boolean;
+}) {
   const t = useT();
   const lang = useLang();
   const mascot = useMascot();
+  const insets = useSafeAreaInsets();
+  // While chatting, the only thing below the composer is the home-indicator spacer (see app/index.tsx);
+  // the keyboard covers it, so lift the composer by keyboard height minus that spacer, plus a small gap.
+  const keyboardOffset = insets.bottom - KEYBOARD_GAP;
   const name = useUserStore((s) => s.name);
   const grade = useUserStore((s) => s.grade);
-  const uni = getUniversity(useUserStore((s) => s.targetUniId));
+  const uni = resolveTarget(useUserStore((s) => s.targetUniId), lang);
   const combo = getCombo(useUserStore((s) => s.combo));
   const lastFedDate = useUserStore((s) => s.lastFedDate);
   const moodPreview = useUserStore((s) => s.moodPreview);
@@ -45,7 +67,7 @@ export function HomeScreen({ onSwipeLockChange }: { onSwipeLockChange: (locked: 
   const [streaming, setStreaming] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
 
   const chatProgress = useSharedValue(0);
   const ragdollProgress = useSharedValue(0);
@@ -81,8 +103,27 @@ export function HomeScreen({ onSwipeLockChange }: { onSwipeLockChange: (locked: 
     async (raw: string) => {
       const text = raw.trim();
       if (!text || streaming) return;
+      // Without consent the on-device tutor answers instead (nothing leaves the phone).
+      const allowed = await ensureAIConsent(lang);
       openChat();
       setInput('');
+
+      // Free plan: FREE_DAILY_QUESTIONS AI answers a day. Offline tutor answers (no consent) are free.
+      const remote = allowed && isAIConfigured;
+      if (remote) {
+        const left = questionsLeft(todayKey());
+        if (left <= 0) {
+          setMessages((prev) => [
+            ...prev,
+            { id: newId(), role: 'user', text },
+            { id: newId(), role: 'assistant', text: t('limitReached', { free: FREE_DAILY_QUESTIONS }), error: true },
+          ]);
+          router.push('/paywall');
+          return;
+        }
+        useUserStore.getState().recordAIQuestion();
+        if (left - 1 <= 3 && left - 1 > 0) setNotice(t('questionsLeftNotice', { n: left - 1 }));
+      }
 
       const botId = newId();
       const history: ChatTurn[] = [
@@ -101,8 +142,16 @@ export function HomeScreen({ onSwipeLockChange }: { onSwipeLockChange: (locked: 
       try {
         await streamChat({
           messages: history,
-          context: { language: lang, name, universityShort: uni.short[lang], comboLabel: combo.short[lang], grade },
+          context: {
+            language: lang,
+            name,
+            universityShort: uni.short,
+            comboLabel: combo.short[lang],
+            grade,
+            universityFacts: universityFacts(text, uni.world),
+          },
           signal: controller.signal,
+          offline: !allowed,
           onToken: (token) =>
             setMessages((prev) => prev.map((m) => (m.id === botId ? { ...m, text: m.text + token } : m))),
         });
@@ -120,6 +169,16 @@ export function HomeScreen({ onSwipeLockChange }: { onSwipeLockChange: (locked: 
     },
     [streaming, messages, lang, name, uni, combo, grade, t, openChat],
   );
+
+  // Screenshot mode: a deep link asks the mentor a question.
+  const askedRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!autoAsk || askedRef.current === autoAsk) return;
+    askedRef.current = autoAsk;
+    void send(autoAsk).then(() => {
+      if (autoFocus) setTimeout(() => inputRef.current?.focus(), 400);
+    });
+  }, [autoAsk, autoFocus, send]);
 
   const closeChat = () => {
     abortRef.current?.abort();
@@ -203,13 +262,18 @@ export function HomeScreen({ onSwipeLockChange }: { onSwipeLockChange: (locked: 
   }));
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior="padding">
+    <View style={styles.flex}>
       <View style={styles.flex} onLayout={ragdoll.onStageLayout}>
         <Animated.View style={[StyleSheet.absoluteFill, chatLayer]} pointerEvents={chatOpen ? 'auto' : 'none'}>
-          <ChatThread messages={messages} topInset={CHAT_TOP_INSET} onSuggestion={(s) => void send(s)} />
-          <Pressable onPress={closeChat} style={styles.endBtn} hitSlop={8} accessibilityRole="button">
-            <Text style={styles.endText}>{t('endDialog')}</Text>
-          </Pressable>
+          <ChatThread
+            messages={messages}
+            topInset={CHAT_TOP_INSET}
+            keyboardOffset={keyboardOffset}
+            onSuggestion={(s) => void send(s)}
+          />
+          {/* Messages scroll under a solid band, like the header in iOS Messages, so they never collide with the orb head. */}
+          <View style={styles.chatHeader} pointerEvents="none" />
+          <GlassIconButton icon="close" onPress={closeChat} label={t('endDialog')} style={styles.closeBtn} />
         </Animated.View>
 
         {/* Equal flexible space above and below the orb slot keeps the orb exactly centred. */}
@@ -238,7 +302,7 @@ export function HomeScreen({ onSwipeLockChange }: { onSwipeLockChange: (locked: 
                 <Text style={styles.satietyText}>{t('satiety', { n: mascot.satiety })}</Text>
               </View>
               <PrimaryButton label={cta} onPress={() => router.push('/daily-quiz')} style={styles.cta} />
-              {moodPreview && <Text style={styles.preview}>preview: {moodPreview}</Text>}
+              {__DEV__ && moodPreview && <Text style={styles.preview}>preview: {moodPreview}</Text>}
             </Animated.View>
           </View>
         </View>
@@ -251,7 +315,7 @@ export function HomeScreen({ onSwipeLockChange }: { onSwipeLockChange: (locked: 
               size={ORB_SIZE}
               thinking={streaming}
               onPress={chatOpen ? undefined : ragdoll.registerTap}
-              onLongPress={heroInteractive ? cycleMoodPreview : undefined}
+              onLongPress={__DEV__ && heroInteractive ? cycleMoodPreview : undefined}
             />
           </Animated.View>
         </View>
@@ -266,6 +330,8 @@ export function HomeScreen({ onSwipeLockChange }: { onSwipeLockChange: (locked: 
         )}
       </View>
 
+      {/* The composer rides on top of the keyboard (and follows it during interactive dismiss), like iOS Messages. */}
+      <KeyboardStickyView offset={{ closed: 0, opened: keyboardOffset }}>
       {(notice || voice.state !== 'idle') && (
         <Text style={styles.notice}>
           {voice.state === 'recording' ? t('listening') : voice.state === 'transcribing' ? t('transcribing') : notice}
@@ -277,14 +343,21 @@ export function HomeScreen({ onSwipeLockChange }: { onSwipeLockChange: (locked: 
         onChangeText={setInput}
         onFocus={openChat}
         onSend={() => void send(input)}
-        onMic={() => {
+        onMic={async () => {
+          if (voice.state === 'idle' && !(await ensureAIConsent(lang))) return;
+          // A voice question becomes a chat question, so it needs a free question (or Premium) left.
+          if (voice.state === 'idle' && questionsLeft(todayKey()) <= 0) {
+            router.push('/paywall');
+            return;
+          }
           openChat();
           voice.toggle();
         }}
         voiceState={voice.state}
         busy={streaming}
       />
-    </KeyboardAvoidingView>
+      </KeyboardStickyView>
+    </View>
   );
 }
 
@@ -301,50 +374,44 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: radius.pill,
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderBottomWidth: 3,
+    borderBottomColor: colors.borderStrong,
   },
+  // Clean white speech card with a crisp 2px outline and a small sharp tail pointing at the orb.
   bubble: {
-    backgroundColor: colors.surface,
+    backgroundColor: '#FFFFFF',
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: colors.border,
     paddingHorizontal: 18,
     paddingVertical: 14,
     maxWidth: 320,
     marginBottom: 18,
   },
-  bubbleText: { color: colors.text, fontSize: 16, lineHeight: 22, textAlign: 'center', fontWeight: '500' },
+  bubbleText: { color: colors.text, fontSize: 16, lineHeight: 22, textAlign: 'center', fontWeight: '600' },
   bubbleTail: {
     position: 'absolute',
-    bottom: -7,
+    bottom: -8,
     alignSelf: 'center',
     width: 14,
     height: 14,
-    backgroundColor: colors.surface,
-    borderRightWidth: 1,
-    borderBottomWidth: 1,
+    backgroundColor: '#FFFFFF',
+    borderRightWidth: 2,
+    borderBottomWidth: 2,
     borderColor: colors.border,
     transform: [{ rotate: '45deg' }],
   },
   below: { alignItems: 'center', marginTop: 18, gap: 14, width: '100%' },
   satietyRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  satietyTrack: { width: 120, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.08)', overflow: 'hidden' },
-  satietyFill: { height: '100%', borderRadius: 2 },
+  satietyTrack: { width: 120, height: 6, borderRadius: 3, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border, overflow: 'hidden' },
+  satietyFill: { height: '100%', borderRadius: 3 },
   satietyText: { color: colors.muted, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
   cta: { minWidth: 220 },
   preview: { color: colors.faint, fontSize: 11 },
-  endBtn: {
-    position: 'absolute',
-    top: 14,
-    right: 14,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radius.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  endText: { color: colors.text, fontSize: 13, fontWeight: '600' },
+  chatHeader: { position: 'absolute', top: 0, left: 0, right: 0, height: CHAT_TOP_INSET - 6, backgroundColor: colors.bg },
+  closeBtn: { position: 'absolute', top: 12, right: 14 },
+  endText: { color: colors.text, fontSize: 13, fontWeight: '700' },
   notice: { color: colors.muted, fontSize: 12, textAlign: 'center', paddingHorizontal: 24, paddingTop: 4 },
 });

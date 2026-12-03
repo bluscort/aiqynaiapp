@@ -1,4 +1,6 @@
-export type Lang = 'ru' | 'kk';
+export type Lang = 'ru' | 'kk' | 'en';
 
-/** A string available in both interface languages. */
+export const LANGS: Lang[] = ['ru', 'kk', 'en'];
+
+/** A string available in every interface language. */
 export type L10n = Record<Lang, string>;

@@ -27,6 +27,17 @@ function numericOptions(correct: number, step = 1, unit = ''): { options: string
   };
 }
 
+/** SI units are written in Cyrillic in the ru/kk texts; the English version gets Latin ones. */
+const EN_UNITS: [RegExp, string][] = [
+  [/ м\/с/g, ' m/s'],
+  [/ Дж/g, ' J'],
+  [/ кг/g, ' kg'],
+  [/ Н$/, ' N'],
+  [/ А$/, ' A'],
+];
+const enUnits = (text: string) => EN_UNITS.reduce((t, [re, unit]) => t.replace(re, unit), text);
+const toEn = (options: string[], explain: string) => ({ options: options.map(enUnits), explain: enUnits(explain) });
+
 const signed = (n: number) => (n >= 0 ? `+ ${n}` : `− ${Math.abs(n)}`);
 
 interface Generator {
@@ -47,6 +58,7 @@ const squareExpr: Generator = {
       id: genId('sq'), subject: 'math', answer,
       ru: { q: `Найдите значение выражения (${p}a − ${q}b)² при a = ${a}, b = ${b}.`, options, explain: steps },
       kk: { q: `a = ${a}, b = ${b} болғанда (${p}a − ${q}b)² өрнегінің мәнін табыңыз.`, options, explain: steps },
+      en: { q: `Find the value of (${p}a − ${q}b)² for a = ${a}, b = ${b}.`, options, explain: steps },
     };
   },
 };
@@ -62,6 +74,7 @@ const linearEq: Generator = {
       id: genId('lin'), subject: 'math', answer,
       ru: { q: `Решите уравнение: ${eq}`, options, explain: `${a}x = ${fmtNum(c)} ${signed(-b)} = ${fmtNum(c - b)};  x = ${fmtNum(c - b)} : ${a} = ${fmtNum(x)}` },
       kk: { q: `Теңдеуді шешіңіз: ${eq}`, options, explain: `${a}x = ${fmtNum(c)} ${signed(-b)} = ${fmtNum(c - b)};  x = ${fmtNum(c - b)} : ${a} = ${fmtNum(x)}` },
+      en: { q: `Solve the equation: ${eq}`, options, explain: `${a}x = ${fmtNum(c)} ${signed(-b)} = ${fmtNum(c - b)};  x = ${fmtNum(c - b)} : ${a} = ${fmtNum(x)}` },
     };
   },
 };
@@ -78,6 +91,7 @@ const percent: Generator = {
       id: genId('pct'), subject: 'math', answer,
       ru: { q: `Грант покрывает ${p}% расходов. Сколько это от ${n} тыс. тенге (в тыс.)?`, options, explain: steps },
       kk: { q: `Грант шығынның ${p}%-ын өтейді. Бұл ${n} мың теңгенің қанша бөлігі (мың)?`, options, explain: steps },
+      en: { q: `A grant covers ${p}% of expenses. How much is that of ${n} thousand tenge (in thousands)?`, options, explain: steps },
     };
   },
 };
@@ -93,6 +107,7 @@ const progression: Generator = {
       id: genId('ap'), subject: 'math', answer,
       ru: { q: `Арифметическая прогрессия: a₁ = ${fmtNum(a1)}, d = ${d}. Найдите a${toSub(n)}.`, options, explain: steps },
       kk: { q: `Арифметикалық прогрессия: a₁ = ${fmtNum(a1)}, d = ${d}. a${toSub(n)} табыңыз.`, options, explain: steps },
+      en: { q: `Arithmetic progression: a₁ = ${fmtNum(a1)}, d = ${d}. Find a${toSub(n)}.`, options, explain: steps },
     };
   },
 };
@@ -110,6 +125,7 @@ const vieta: Generator = {
       id: genId('vieta'), subject: 'math', hard: true, answer,
       ru: { q: `Найдите произведение корней уравнения ${eq}.`, options, explain: `По теореме Виета: ${steps}` },
       kk: { q: `${eq} теңдеуі түбірлерінің көбейтіндісін табыңыз.`, options, explain: `Виет теоремасы бойынша: ${steps}` },
+      en: { q: `Find the product of the roots of ${eq}.`, options, explain: `By Vieta's theorem: ${steps}` },
     };
   },
 };
@@ -125,6 +141,7 @@ const speed: Generator = {
       id: genId('v'), subject: 'physics', answer,
       ru: { q: `Тело прошло ${s} м за ${t} с. Найдите среднюю скорость.`, options, explain: steps },
       kk: { q: `Дене ${t} с ішінде ${s} м жол жүрді. Орташа жылдамдықты табыңыз.`, options, explain: steps },
+      en: { q: `A body travelled ${s} m in ${t} s. Find its average speed.`, ...toEn(options, steps) },
     };
   },
 };
@@ -140,6 +157,7 @@ const newton: Generator = {
       id: genId('f'), subject: 'physics', answer,
       ru: { q: `Тело массой ${m} кг движется с ускорением ${a} м/с². Найдите равнодействующую силу.`, options, explain: steps },
       kk: { q: `Массасы ${m} кг дене ${a} м/с² үдеумен қозғалады. Тең әсерлі күшті табыңыз.`, options, explain: steps },
+      en: { q: `A body of mass ${m} kg moves with acceleration ${a} m/s². Find the net force.`, ...toEn(options, steps) },
     };
   },
 };
@@ -155,6 +173,7 @@ const kinetic: Generator = {
       id: genId('ek'), subject: 'physics', answer,
       ru: { q: `Найдите кинетическую энергию тела массой ${m} кг, движущегося со скоростью ${v} м/с.`, options, explain: steps },
       kk: { q: `Массасы ${m} кг, жылдамдығы ${v} м/с дененің кинетикалық энергиясын табыңыз.`, options, explain: steps },
+      en: { q: `Find the kinetic energy of a ${m} kg body moving at ${v} m/s.`, ...toEn(options, steps) },
     };
   },
 };
@@ -170,6 +189,7 @@ const ohm: Generator = {
       id: genId('ohm'), subject: 'physics', answer,
       ru: { q: `Напряжение на резисторе ${u} В, сопротивление ${r} Ом. Найдите силу тока.`, options, explain: steps },
       kk: { q: `Резистордағы кернеу ${u} В, кедергісі ${r} Ом. Ток күшін табыңыз.`, options, explain: steps },
+      en: { q: `The voltage across a resistor is ${u} V and its resistance is ${r} Ω. Find the current.`, ...toEn(options, steps) },
     };
   },
 };
@@ -186,6 +206,7 @@ const density: Generator = {
       id: genId('rho'), subject: 'physics', hard: true, answer,
       ru: { q: `Плотность вещества ${rho} кг/м³, объём тела ${v} м³. Найдите массу.`, options, explain: steps },
       kk: { q: `Заттың тығыздығы ${rho} кг/м³, дене көлемі ${v} м³. Массасын табыңыз.`, options, explain: steps },
+      en: { q: `A substance has density ${rho} kg/m³ and the body's volume is ${v} m³. Find the mass.`, ...toEn(options, steps) },
     };
   },
 };
@@ -204,6 +225,7 @@ const binary: Generator = {
       id: genId('bin'), subject: 'informatics', answer,
       ru: { q: `Переведите ${bin}₂ в десятичную систему.`, options, explain: steps },
       kk: { q: `${bin}₂ санын ондық жүйеге аударыңыз.`, options, explain: steps },
+      en: { q: `Convert ${bin}₂ to decimal.`, options, explain: steps },
     };
   },
 };

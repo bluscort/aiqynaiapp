@@ -4,11 +4,12 @@ import { mockTutorReply, type TutorContext } from './mockTutor';
 
 /**
  * AI client. With EXPO_PUBLIC_AI_ENDPOINT set, requests go to the edge functions in
- * /supabase/functions (DeepSeek chat streaming + Whisper transcription) — API keys
+ * /supabase/functions (Google Gemini: chat streaming + speech transcription) — API keys
  * never ship inside the app. Without it, the offline tutor answers locally.
  */
 
-const ENDPOINT = process.env.EXPO_PUBLIC_AI_ENDPOINT?.replace(/\/$/, '');
+/** Base URL of the Supabase edge functions (ai-chat, ai-transcribe, leaderboard). */
+export const ENDPOINT = process.env.EXPO_PUBLIC_AI_ENDPOINT?.replace(/\/$/, '');
 const ANON_KEY = process.env.EXPO_PUBLIC_AI_ANON_KEY;
 
 export const isAIConfigured = !!ENDPOINT;
@@ -23,11 +24,13 @@ export interface StreamChatOptions {
   context: TutorContext;
   onToken: (token: string) => void;
   signal?: AbortSignal;
+  /** Answer with the on-device tutor only (no AI consent given). */
+  offline?: boolean;
 }
 
 const MAX_HISTORY = 12;
 
-function authHeaders(): Record<string, string> {
+export function authHeaders(): Record<string, string> {
   return ANON_KEY ? { Authorization: `Bearer ${ANON_KEY}`, apikey: ANON_KEY } : {};
 }
 
@@ -76,7 +79,7 @@ async function streamRemote({ messages, context, onToken, signal }: StreamChatOp
   });
   if (!response.ok || !response.body) throw new Error(`AI endpoint responded ${response.status}`);
 
-  // The edge function relays DeepSeek's OpenAI-compatible SSE stream.
+  // The edge function relays Gemini's OpenAI-compatible SSE stream.
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -102,7 +105,7 @@ async function streamRemote({ messages, context, onToken, signal }: StreamChatOp
 }
 
 export async function streamChat(options: StreamChatOptions): Promise<void> {
-  if (!isAIConfigured) return streamMock(options);
+  if (!isAIConfigured || options.offline) return streamMock(options);
   let receivedAny = false;
   const onToken = (t: string) => {
     receivedAny = true;
@@ -121,7 +124,8 @@ export async function transcribeAudio(uri: string, lang: Lang): Promise<string> 
   if (!isAIConfigured) throw new Error('AI endpoint is not configured');
   const form = new FormData();
   // React Native's FormData accepts a { uri, name, type } file descriptor.
-  form.append('file', { uri, name: 'voice.m4a', type: 'audio/m4a' } as unknown as Blob);
+  const wav = uri.toLowerCase().endsWith('.wav');
+  form.append('file', { uri, name: wav ? 'voice.wav' : 'voice.m4a', type: wav ? 'audio/wav' : 'audio/m4a' } as unknown as Blob);
   form.append('language', lang);
   const response = await fetch(`${ENDPOINT}/ai-transcribe`, {
     method: 'POST',

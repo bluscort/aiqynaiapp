@@ -5,6 +5,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import type { ComboId, Subject } from '@/data/combos';
 import type { Lang } from '@/i18n/types';
 import { daysBetween, todayKey } from '@/lib/date';
+import type { ExamId } from '@/lib/intlMatcher';
 import { GHOST_MISSED_DAYS, type Mood } from '@/lib/mascot';
 
 export type DuelOutcome = 'win' | 'lose' | 'draw';
@@ -26,11 +27,28 @@ export interface DailyResult {
 }
 
 export interface MatcherInput {
+  /** UNT score (0–140). */
   score: number;
   combo: ComboId;
   rural: boolean;
   social: boolean;
+  sat: number;
+  ielts: number;
+  toefl: number;
+  /** Exam picked by hand; null = follow the target university (see recommendedExam). */
+  exam: ExamId | null;
 }
+
+const DEFAULT_MATCHER: MatcherInput = {
+  score: 95,
+  combo: 'math-phys',
+  rural: false,
+  social: false,
+  sat: 1300,
+  ielts: 6.5,
+  toefl: 90,
+  exam: null,
+};
 
 export interface Reminders {
   enabled: boolean;
@@ -67,6 +85,22 @@ interface PersistedState {
   arena: { wins: number; losses: number; draws: number };
   reminders: Reminders;
   matcher: MatcherInput;
+  /** Agreed to send chat / voice to the AI provider (Google Gemini). */
+  aiConsent: boolean;
+  /** Finished the first-launch dialog with the mascot (app/onboarding.tsx). */
+  onboarded: boolean;
+  /** Cached AiqynAI Premium status; the source of truth is StoreKit (lib/subscription). */
+  premium: boolean;
+  /** AI mentor questions sent today — free users get FREE_DAILY_QUESTIONS per day. */
+  aiUsage: { date: string; count: number };
+  /** Profile photo file name inside the app's Documents folder (lib/avatar), or null. */
+  avatarFile: string | null;
+  /** Secret random id for the leaderboard (only its hash is stored on the server). */
+  playerId: string;
+  /** Opted in to the public leaderboard. */
+  boardJoined: boolean;
+  /** Leaderboard rows this student reported / hid on their device. */
+  hiddenRows: string[];
 }
 
 interface UserState extends PersistedState {
@@ -79,6 +113,16 @@ interface UserState extends PersistedState {
   completeDailyQuiz: (answers: DailyAnswer[], hardcore: boolean) => DailyResult;
   recordDuel: (outcome: DuelOutcome, correctSubjects: Subject[]) => { xp: number; coins: number };
   setMoodPreview: (mood: Mood | null) => void;
+  setAIConsent: (aiConsent: boolean) => void;
+  setPremium: (premium: boolean) => void;
+  setAvatarFile: (avatarFile: string | null) => void;
+  setBoardJoined: (boardJoined: boolean) => void;
+  hideRow: (publicId: string) => void;
+  /** Counts one AI mentor question for today's free allowance. */
+  recordAIQuestion: () => void;
+  completeOnboarding: (patch: Partial<Pick<PersistedState, 'name' | 'grade' | 'targetUniId' | 'combo' | 'language'>> & {
+    matcher?: Partial<MatcherInput>;
+  }) => void;
 }
 
 const initialState: PersistedState = {
@@ -96,7 +140,15 @@ const initialState: PersistedState = {
   subjectXp: {},
   arena: { wins: 0, losses: 0, draws: 0 },
   reminders: { enabled: false, hour: 19, minute: 0 },
-  matcher: { score: 95, combo: 'math-phys', rural: false, social: false },
+  matcher: DEFAULT_MATCHER,
+  aiConsent: false,
+  onboarded: false,
+  premium: false,
+  aiUsage: { date: '', count: 0 },
+  avatarFile: null,
+  playerId: '',
+  boardJoined: false,
+  hiddenRows: [],
 };
 
 export const useUserStore = create<UserState>()(
@@ -110,8 +162,13 @@ export const useUserStore = create<UserState>()(
       updateProfile: (patch) =>
         set((s) => ({
           ...patch,
-          // Changing profile subjects in the profile also updates the matcher input.
-          matcher: patch.combo ? { ...s.matcher, combo: patch.combo } : s.matcher,
+          matcher: {
+            ...s.matcher,
+            // Changing profile subjects in the profile also updates the matcher input.
+            ...(patch.combo ? { combo: patch.combo } : {}),
+            // A new target university picks its own exam again (UNT / SAT / IELTS / TOEFL).
+            ...(patch.targetUniId && patch.targetUniId !== s.targetUniId ? { exam: null } : {}),
+          },
         })),
 
       setReminders: (patch) => set((s) => ({ reminders: { ...s.reminders, ...patch } })),
@@ -189,12 +246,42 @@ export const useUserStore = create<UserState>()(
       },
 
       setMoodPreview: (moodPreview) => set({ moodPreview }),
+
+      setAIConsent: (aiConsent) => set({ aiConsent }),
+
+      setPremium: (premium) => set({ premium }),
+
+      setAvatarFile: (avatarFile) => set({ avatarFile }),
+
+      setBoardJoined: (boardJoined) => set({ boardJoined }),
+
+      hideRow: (publicId) => set((s) => ({ hiddenRows: [...new Set([...s.hiddenRows, publicId])].slice(-500) })),
+
+      recordAIQuestion: () =>
+        set((s) => {
+          const today = todayKey();
+          return { aiUsage: { date: today, count: (s.aiUsage.date === today ? s.aiUsage.count : 0) + 1 } };
+        }),
+
+      completeOnboarding: ({ matcher, ...patch }) =>
+        set((s) => ({
+          ...patch,
+          onboarded: true,
+          // The onboarding picks the exam from the target university, so the matcher follows it (exam: null = auto).
+          matcher: { ...s.matcher, ...matcher, ...(patch.combo ? { combo: patch.combo } : {}), exam: null },
+        })),
     }),
     {
       name: 'aiqyn-user',
-      version: 1,
+      version: 2,
+      // v1 → v2: the matcher gained SAT / IELTS / TOEFL scores and an exam override.
+      migrate: (persisted, version) => {
+        const state = (persisted ?? {}) as Partial<PersistedState>;
+        if (version < 2) state.matcher = { ...DEFAULT_MATCHER, ...state.matcher };
+        return state as PersistedState;
+      },
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ moodPreview, setLanguage, updateProfile, setReminders, setMatcher, completeDailyQuiz, recordDuel, setMoodPreview, ...persisted }) =>
+      partialize: ({ moodPreview, setLanguage, updateProfile, setReminders, setMatcher, completeDailyQuiz, recordDuel, setMoodPreview, setAIConsent, setPremium, setAvatarFile, setBoardJoined, hideRow, recordAIQuestion, completeOnboarding, ...persisted }) =>
         persisted,
     },
   ),

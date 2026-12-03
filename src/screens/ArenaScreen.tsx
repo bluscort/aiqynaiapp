@@ -1,17 +1,19 @@
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
+import { Ionicons } from '@expo/vector-icons';
+import { Avatar } from '@/components/Avatar';
 import { Orb } from '@/components/Orb';
 import { Card, PrimaryButton, Segmented } from '@/components/ui';
 import type { Subject } from '@/data/combos';
-import { LEAGUE_SCHOOLS, LEAGUE_STUDENTS } from '@/data/leaderboard';
 import type { Question } from '@/data/questions';
 import { useLang, useT, type StringKey } from '@/i18n';
 import { initials } from '@/lib/format';
+import { fetchBoard, isBoardAvailable, leaveBoard, reportRow, syncBoard, type Board, type BoardRow } from '@/lib/leaderboard';
 import { buildBattleQuiz } from '@/lib/quiz';
 import { useUserStore, type DuelOutcome } from '@/store/userStore';
-import { answerTiles, colors, radius } from '@/theme';
+import { answerFeedback, answerTiles, colors, radius } from '@/theme';
 
 const TOTAL_MS = 60_000;
 const REVEAL_MS = 1100;
@@ -230,7 +232,8 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
         {text.options.map((option, i) => {
           const tile = answerTiles[i % answerTiles.length]!;
           const isCorrect = i === q.answer;
-          const dim = revealed && !isCorrect;
+          const isWrongPick = revealed && i === selected && !isCorrect;
+          const dim = revealed && !isCorrect && i !== selected;
           return (
             <Pressable
               key={i}
@@ -238,15 +241,21 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
               disabled={revealed}
               style={({ pressed }) => [
                 styles.tile,
-                { backgroundColor: tile.color, opacity: dim ? (i === selected ? 0.55 : 0.25) : pressed ? 0.85 : 1 },
+                pressed && styles.tilePressed,
                 revealed && isCorrect && styles.tileCorrect,
+                isWrongPick && styles.tileWrong,
+                dim && { opacity: 0.35 },
               ]}
             >
-              <Text style={styles.tileShape}>{tile.shape}</Text>
+              <View style={[styles.tileBadge, { backgroundColor: tile.bg, borderColor: tile.border }]}>
+                <Text style={[styles.tileBadgeText, { color: tile.ink }]}>{tile.letter}</Text>
+              </View>
               <Text style={styles.tileText} numberOfLines={3} adjustsFontSizeToFit>
                 {option}
               </Text>
-              {revealed && (isCorrect || i === selected) && <Text style={styles.tileMark}>{isCorrect ? '✓' : '✗'}</Text>}
+              {revealed && (isCorrect || i === selected) && (
+                <Text style={[styles.tileMark, { color: isCorrect ? colors.green : colors.red }]}>{isCorrect ? '✓' : '✗'}</Text>
+              )}
               {revealed && bot?.answered && bot.choice === i && (
                 <View style={styles.botMark}>
                   <Text style={styles.botMarkText}>AI</Text>
@@ -260,90 +269,150 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
   );
 }
 
-// ── League ──────────────────────────────────────────────────────────────
+// ── Leaderboard ─────────────────────────────────────────────────────────
 
+/** Real leaderboard: students who opted in, ranked by XP (supabase/functions/leaderboard). */
 function League() {
   const t = useT();
-  const name = useUserStore((s) => s.name);
+  const joined = useUserStore((s) => s.boardJoined);
+  const hiddenRows = useUserStore((s) => s.hiddenRows);
   const xp = useUserStore((s) => s.xp);
-  const [tab, setTab] = useState<'students' | 'schools'>('students');
+  const [board, setBoard] = useState<Board | null>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [refreshing, setRefreshing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const rows = useMemo(
-    () =>
-      [...LEAGUE_STUDENTS.map((s) => ({ ...s, me: false })), { name, school: t('you'), xp, me: true }].sort(
-        (a, b) => b.xp - a.xp,
-      ),
-    [name, xp, t],
-  );
-  const myRank = rows.findIndex((r) => r.me) + 1;
-  const top = rows.slice(0, 10);
+  const load = useCallback(async () => {
+    try {
+      // Joined students push their current name / XP first, so their row is up to date.
+      if (useUserStore.getState().boardJoined) {
+        const r = await syncBoard();
+        if (r === 'name_rejected') setNotice(t('boardNameRejected'));
+      }
+      setBoard(await fetchBoard());
+      setState('ready');
+    } catch {
+      setState((prev) => (prev === 'ready' ? prev : 'error'));
+    }
+  }, [t]);
+
+  useEffect(() => {
+    if (isBoardAvailable) void load();
+  }, [load, xp]);
+
+  const refresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  const join = async () => {
+    setBusy(true);
+    setNotice(null);
+    const r = await syncBoard();
+    if (r === 'name_rejected') setNotice(t('boardNameRejected'));
+    else if (r === 'failed') setNotice(t('boardError'));
+    await load();
+    setBusy(false);
+  };
+
+  const leave = () =>
+    Alert.alert(t('boardLeave'), t('boardLeaveText'), [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('boardLeave'),
+        style: 'destructive',
+        onPress: async () => {
+          await leaveBoard();
+          await load();
+        },
+      },
+    ]);
+
+  const report = (row: BoardRow) =>
+    Alert.alert(t('boardReportTitle'), t('boardReportText', { name: row.name }), [
+      { text: t('cancel'), style: 'cancel' },
+      { text: t('boardReport'), style: 'destructive', onPress: () => void reportRow(row.publicId) },
+    ]);
+
+  if (!isBoardAvailable) {
+    return <Text style={styles.boardEmpty}>{t('boardUnavailable')}</Text>;
+  }
+
+  const myId = board?.me?.publicId;
+  const rows = (board?.top ?? []).filter((r) => r.publicId === myId || !hiddenRows.includes(r.publicId));
   const medal = (rank: number) => (rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : String(rank));
+  const meInTop = rows.some((r) => r.publicId === myId);
 
   return (
-    <ScrollView contentContainerStyle={styles.league} showsVerticalScrollIndicator={false}>
-      <View style={styles.leagueTabs}>
-        <Segmented
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: 'students', label: t('leagueStudents') },
-            { value: 'schools', label: t('leagueSchools') },
-          ]}
-        />
-      </View>
-      <Text style={styles.leagueHint}>{t('leagueHint')}</Text>
+    <ScrollView
+      contentContainerStyle={styles.league}
+      showsVerticalScrollIndicator={false}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+    >
+      {!joined && (
+        <Card style={styles.joinCard}>
+          <Text style={styles.joinTitle}>{t('boardJoinTitle')}</Text>
+          <Text style={styles.joinText}>{t('boardJoinText')}</Text>
+          <PrimaryButton label={busy ? '…' : t('boardJoin')} onPress={() => void join()} disabled={busy} />
+        </Card>
+      )}
+      {!!notice && <Text style={styles.boardNotice}>{notice}</Text>}
 
-      {tab === 'students' ? (
+      {state === 'loading' && <ActivityIndicator style={styles.boardSpinner} color={colors.muted} />}
+      {state === 'error' && (
+        <View style={styles.boardCenter}>
+          <Text style={styles.boardEmpty}>{t('boardError')}</Text>
+          <PrimaryButton label={t('boardRetry')} tone="ghost" onPress={() => void refresh()} />
+        </View>
+      )}
+
+      {state === 'ready' && rows.length === 0 && <Text style={styles.boardEmpty}>{t('boardEmpty')}</Text>}
+
+      {state === 'ready' && rows.length > 0 && (
         <Card style={styles.listCard}>
-          {top.map((r, i) => (
-            <View key={`${r.name}-${i}`} style={[styles.listRow, r.me && styles.meRow]}>
-              <Text style={styles.rank}>{medal(i + 1)}</Text>
-              <View style={[styles.avatar, r.me && { backgroundColor: colors.lime }]}>
-                <Text style={[styles.avatarText, r.me && { color: colors.limeInk }]}>{initials(r.name)}</Text>
-              </View>
-              <View style={styles.flex}>
-                <Text style={styles.rowName} numberOfLines={1}>
-                  {r.name}
-                </Text>
-                <Text style={styles.rowSub} numberOfLines={1}>
-                  {r.school}
-                </Text>
-              </View>
-              <Text style={styles.rowXp}>{r.xp.toLocaleString('ru-RU')} XP</Text>
-            </View>
-          ))}
-          {myRank > 10 && (
-            <>
-              <Text style={styles.gap}>···</Text>
-              <View style={[styles.listRow, styles.meRow]}>
-                <Text style={styles.rank}>{myRank}</Text>
-                <View style={[styles.avatar, { backgroundColor: colors.lime }]}>
-                  <Text style={[styles.avatarText, { color: colors.limeInk }]}>{initials(name)}</Text>
-                </View>
+          {rows.map((r, i) => {
+            const me = r.publicId === myId;
+            return (
+              <View key={r.publicId} style={[styles.listRow, me && styles.meRow]}>
+                <Text style={styles.rank}>{medal(i + 1)}</Text>
+                {me ? (
+                  <Avatar size={32} />
+                ) : (
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>{initials(r.name)}</Text>
+                  </View>
+                )}
                 <View style={styles.flex}>
-                  <Text style={styles.rowName}>{name}</Text>
-                  <Text style={styles.rowSub}>{t('yourRank')}</Text>
+                  <Text style={styles.rowName} numberOfLines={1}>
+                    {r.name}
+                    {me ? ` · ${t('you')}` : ''}
+                  </Text>
+                  <Text style={styles.rowSub}>Lvl {r.level}</Text>
                 </View>
-                <Text style={styles.rowXp}>{xp.toLocaleString('ru-RU')} XP</Text>
+                <Text style={styles.rowXp}>{r.xp.toLocaleString('ru-RU')} XP</Text>
+                {!me && (
+                  <Pressable onPress={() => report(r)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('boardReport')}>
+                    <Ionicons name="flag-outline" size={16} color={colors.faint} />
+                  </Pressable>
+                )}
               </View>
-            </>
-          )}
+            );
+          })}
         </Card>
-      ) : (
-        <Card style={styles.listCard}>
-          {LEAGUE_SCHOOLS.map((s, i) => (
-            <View key={`${s.name}-${s.city}`} style={styles.listRow}>
-              <Text style={styles.rank}>{medal(i + 1)}</Text>
-              <View style={styles.flex}>
-                <Text style={styles.rowName}>
-                  {s.name}, {s.city}
-                </Text>
-                <Text style={styles.rowSub}>{t('studentsCount', { n: s.students })}</Text>
-              </View>
-              <Text style={styles.rowXp}>{s.xp.toLocaleString('ru-RU')} XP</Text>
-            </View>
-          ))}
-        </Card>
+      )}
+
+      {state === 'ready' && joined && board?.me?.rank != null && (
+        <Text style={styles.boardMe}>
+          {t('boardMe', { rank: board.me.rank, total: board.total })}
+          {!meInTop ? ` · ${board.me.xp.toLocaleString('ru-RU')} XP` : ''}
+        </Text>
+      )}
+      {joined && (
+        <Pressable onPress={leave} style={styles.boardLeave} accessibilityRole="button">
+          <Text style={styles.boardLeaveText}>{t('boardLeave')}</Text>
+        </Pressable>
       )}
     </ScrollView>
   );
@@ -351,9 +420,19 @@ function League() {
 
 // ── Screen ──────────────────────────────────────────────────────────────
 
-export function ArenaScreen({ onBattleChange }: { onBattleChange: (playing: boolean) => void }) {
+export function ArenaScreen({
+  onBattleChange,
+  initialSegment,
+}: {
+  onBattleChange: (playing: boolean) => void;
+  /** Screenshot mode only: open on the leaderboard. */
+  initialSegment?: 'battle' | 'league';
+}) {
   const t = useT();
-  const [segment, setSegment] = useState<'battle' | 'league'>('battle');
+  const [segment, setSegment] = useState<'battle' | 'league'>(initialSegment ?? 'battle');
+  useEffect(() => {
+    if (initialSegment) setSegment(initialSegment);
+  }, [initialSegment]);
   const [playing, setPlaying] = useState(false);
 
   const handlePlaying = useCallback(
@@ -405,12 +484,15 @@ const styles = StyleSheet.create({
     height: 58,
     borderRadius: 29,
     borderWidth: 2,
-    borderColor: colors.borderStrong,
+    borderColor: colors.border,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.borderStrong,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   timerText: { color: colors.text, fontSize: 22, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  timeTrack: { height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.08)', marginTop: 12, overflow: 'hidden' },
+  timeTrack: { height: 6, borderRadius: 3, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.border, marginTop: 12, overflow: 'hidden' },
   timeFill: { height: '100%', backgroundColor: colors.lime },
   metaRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
   meta: { color: colors.faint, fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
@@ -419,42 +501,62 @@ const styles = StyleSheet.create({
     padding: 18,
     borderRadius: radius.lg,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: colors.border,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.borderStrong,
     minHeight: 96,
     justifyContent: 'center',
   },
   questionText: { color: colors.text, fontSize: 17, lineHeight: 24, fontWeight: '600', textAlign: 'center' },
   botStatus: { color: colors.muted, fontSize: 12, textAlign: 'center', marginVertical: 10 },
   tiles: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  // Tactile answer cards with letter badges; thick green/red border and tinted fill once revealed.
   tile: {
     width: '46%',
     flexGrow: 1,
-    minHeight: 84,
+    minHeight: 92,
     borderRadius: radius.md,
     padding: 12,
+    gap: 8,
     justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderWidth: 2,
+    borderColor: colors.border,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.borderStrong,
   },
-  tileCorrect: { borderWidth: 3, borderColor: '#FFFFFF' },
-  tileShape: { color: 'rgba(255,255,255,0.85)', fontSize: 16 },
-  tileText: { color: '#FFFFFF', fontSize: 16, fontWeight: '800' },
-  tileMark: { position: 'absolute', top: 8, right: 10, color: '#fff', fontSize: 20, fontWeight: '900' },
+  tilePressed: { backgroundColor: colors.surface2, transform: [{ translateY: 2 }], borderBottomWidth: 2, marginBottom: 2 },
+  tileCorrect: { borderColor: answerFeedback.correct.border, borderBottomColor: answerFeedback.correct.border, backgroundColor: answerFeedback.correct.bg },
+  tileWrong: { borderColor: answerFeedback.wrong.border, borderBottomColor: answerFeedback.wrong.border, backgroundColor: answerFeedback.wrong.bg },
+  tileBadge: { width: 28, height: 28, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  tileBadgeText: { fontSize: 13, fontWeight: '800' },
+  tileText: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  tileMark: { position: 'absolute', top: 8, right: 10, fontSize: 20, fontWeight: '900' },
   botMark: {
     position: 'absolute',
     bottom: 8,
     right: 8,
-    backgroundColor: 'rgba(0,0,0,0.45)',
+    backgroundColor: colors.text,
     borderRadius: 8,
     paddingHorizontal: 6,
     paddingVertical: 2,
   },
   botMarkText: { color: '#fff', fontSize: 10, fontWeight: '900' },
   league: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 },
-  leagueTabs: { alignSelf: 'center', width: 240 },
-  leagueHint: { color: colors.faint, fontSize: 11, textAlign: 'center', marginVertical: 10 },
+  joinCard: { gap: 8, marginBottom: 12 },
+  joinTitle: { color: colors.text, fontSize: 17, fontWeight: '800' },
+  joinText: { color: colors.muted, fontSize: 14, lineHeight: 20, marginBottom: 4 },
+  boardNotice: { color: colors.amber, fontSize: 13, lineHeight: 18, textAlign: 'center', marginBottom: 10 },
+  boardSpinner: { marginTop: 32 },
+  boardCenter: { alignItems: 'center', gap: 12, marginTop: 24 },
+  boardEmpty: { color: colors.muted, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 24, paddingHorizontal: 24 },
+  boardMe: { color: colors.text, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 12 },
+  boardLeave: { alignSelf: 'center', paddingVertical: 12, marginTop: 4 },
+  boardLeaveText: { color: colors.faint, fontSize: 13, fontWeight: '600' },
   listCard: { paddingVertical: 6, paddingHorizontal: 8 },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 6, borderRadius: radius.sm },
-  meRow: { backgroundColor: 'rgba(212,245,60,0.08)' },
+  meRow: { backgroundColor: '#F0FDF4' },
   rank: { width: 26, textAlign: 'center', color: colors.muted, fontSize: 14, fontWeight: '800' },
   avatar: {
     width: 32,
