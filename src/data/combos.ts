@@ -19,10 +19,10 @@ export interface Combo {
 }
 
 export const COMBOS: Combo[] = [
-  { id: 'math-phys', short: { ru: 'Физ-Мат', kk: 'Физ-Мат' }, subjects: ['math', 'physics'] },
-  { id: 'math-inf', short: { ru: 'Мат-Инф', kk: 'Мат-Инф' }, subjects: ['math', 'informatics'] },
-  { id: 'bio-chem', short: { ru: 'Био-Хим', kk: 'Био-Хим' }, subjects: ['biology', 'chemistry'] },
-  { id: 'math-geo', short: { ru: 'Мат-Гео', kk: 'Мат-Гео' }, subjects: ['math', 'geography'] },
+  { id: 'math-phys', short: { ru: 'Физ-Мат', kk: 'Физ-Мат', en: 'Math-Phys' }, subjects: ['math', 'physics'] },
+  { id: 'math-inf', short: { ru: 'Мат-Инф', kk: 'Мат-Инф', en: 'Math-CS' }, subjects: ['math', 'informatics'] },
+  { id: 'bio-chem', short: { ru: 'Био-Хим', kk: 'Био-Хим', en: 'Bio-Chem' }, subjects: ['biology', 'chemistry'] },
+  { id: 'math-geo', short: { ru: 'Мат-Гео', kk: 'Мат-Гео', en: 'Math-Geo' }, subjects: ['math', 'geography'] },
 ];
 
 export const getCombo = (id: ComboId): Combo => COMBOS.find((c) => c.id === id) ?? COMBOS[0]!;
@@ -39,23 +39,23 @@ export const SUBJECTS: Subject[] = [
 ];
 
 export const SUBJECT_LABELS: Record<Subject, L10n> = {
-  math: { ru: 'Математика', kk: 'Математика' },
-  physics: { ru: 'Физика', kk: 'Физика' },
-  informatics: { ru: 'Информатика', kk: 'Информатика' },
-  chemistry: { ru: 'Химия', kk: 'Химия' },
-  biology: { ru: 'Биология', kk: 'Биология' },
-  geography: { ru: 'География', kk: 'География' },
-  history: { ru: 'История КЗ', kk: 'Қазақстан тарихы' },
-  reading: { ru: 'Грамотность', kk: 'Сауаттылық' },
+  math: { ru: 'Математика', kk: 'Математика', en: 'Mathematics' },
+  physics: { ru: 'Физика', kk: 'Физика', en: 'Physics' },
+  informatics: { ru: 'Информатика', kk: 'Информатика', en: 'Computer Science' },
+  chemistry: { ru: 'Химия', kk: 'Химия', en: 'Chemistry' },
+  biology: { ru: 'Биология', kk: 'Биология', en: 'Biology' },
+  geography: { ru: 'География', kk: 'География', en: 'Geography' },
+  history: { ru: 'История КЗ', kk: 'Қазақстан тарихы', en: 'History of KZ' },
+  reading: { ru: 'Грамотность', kk: 'Сауаттылық', en: 'Literacy' },
 };
 
 export const SUBJECT_SHORT: Record<Subject, L10n> = {
-  math: { ru: 'Мат', kk: 'Мат' },
-  physics: { ru: 'Физ', kk: 'Физ' },
-  informatics: { ru: 'Инф', kk: 'Инф' },
-  chemistry: { ru: 'Хим', kk: 'Хим' },
-  biology: { ru: 'Био', kk: 'Био' },
-  geography: { ru: 'Гео', kk: 'Гео' },
-  history: { ru: 'Ист', kk: 'Тар' },
-  reading: { ru: 'Грам', kk: 'Сауат' },
+  math: { ru: 'Мат', kk: 'Мат', en: 'Math' },
+  physics: { ru: 'Физ', kk: 'Физ', en: 'Phys' },
+  informatics: { ru: 'Инф', kk: 'Инф', en: 'CS' },
+  chemistry: { ru: 'Хим', kk: 'Хим', en: 'Chem' },
+  biology: { ru: 'Био', kk: 'Био', en: 'Bio' },
+  geography: { ru: 'Гео', kk: 'Гео', en: 'Geo' },
+  history: { ru: 'Ист', kk: 'Тар', en: 'Hist' },
+  reading: { ru: 'Грам', kk: 'Сауат', en: 'Lit' },
 };

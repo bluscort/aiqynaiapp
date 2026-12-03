@@ -11,7 +11,7 @@ import { useMascot } from '@/hooks/useMascot';
 import { useLang, useT } from '@/i18n';
 import { buildDailyQuiz } from '@/lib/quiz';
 import { REVIVE_MIN_CORRECT, useUserStore, type DailyAnswer, type DailyResult } from '@/store/userStore';
-import { answerTiles, colors, radius } from '@/theme';
+import { answerFeedback, answerTiles, colors, radius } from '@/theme';
 
 export default function DailyQuiz() {
   const t = useT();
@@ -77,7 +77,7 @@ export default function DailyQuiz() {
         <Animated.View entering={FadeInDown.delay(150)} style={styles.resultBlock}>
           <Text style={styles.resultTitle}>{t('resultTitle', { c: result.correct, n: result.total })}</Text>
           <Text style={styles.resultText}>{message}</Text>
-          <Text style={styles.rewards}>{t('rewards', { xp: result.xp, coins: result.coins })}</Text>
+          <Text style={styles.rewards}>{t('rewards', { xp: result.xp })}</Text>
           <Text style={styles.satiety}>{t('satiety', { n: mascot.satiety })}</Text>
         </Animated.View>
         <View style={styles.resultActions}>
@@ -104,7 +104,7 @@ export default function DailyQuiz() {
       <View style={styles.progressRow}>
         {questions.map((_, i) => {
           const a = answers[i];
-          const color = a ? (a.correct ? colors.green : colors.red) : i === index ? colors.text : 'rgba(255,255,255,0.12)';
+          const color = a ? (a.correct ? colors.green : colors.red) : i === index ? colors.text : colors.border;
           return <View key={i} style={[styles.progressSeg, { backgroundColor: color }]} />;
         })}
       </View>
@@ -132,14 +132,14 @@ export default function DailyQuiz() {
                   disabled={answered}
                   style={({ pressed }) => [
                     styles.option,
-                    pressed && { backgroundColor: colors.surface2 },
+                    pressed && styles.optionPressed,
                     showCorrect && styles.optionCorrect,
                     showWrong && styles.optionWrong,
                     answered && !showCorrect && !showWrong && { opacity: 0.45 },
                   ]}
                 >
-                  <View style={[styles.shape, { backgroundColor: tile.color }]}>
-                    <Text style={styles.shapeText}>{tile.shape}</Text>
+                  <View style={[styles.badge, { backgroundColor: tile.bg, borderColor: tile.border }]}>
+                    <Text style={[styles.badgeText, { color: tile.ink }]}>{tile.letter}</Text>
                   </View>
                   <Text style={styles.optionText}>{option}</Text>
                   {showCorrect && <Ionicons name="checkmark-circle" size={22} color={colors.green} />}
@@ -187,6 +187,7 @@ const styles = StyleSheet.create({
   rule: { color: colors.red, fontSize: 12, marginTop: 3, lineHeight: 17 },
   question: { color: colors.text, fontSize: 20, lineHeight: 28, fontWeight: '700' },
   options: { gap: 10, marginTop: 18 },
+  // Tactile answer cards: 2px outline, 4px bottom lip; the lip collapses on press like a key.
   option: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -194,21 +195,26 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: colors.border,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.borderStrong,
   },
-  optionCorrect: { borderColor: colors.green, backgroundColor: 'rgba(34,197,94,0.1)' },
-  optionWrong: { borderColor: colors.red, backgroundColor: 'rgba(239,68,68,0.1)' },
-  shape: { width: 30, height: 30, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  shapeText: { color: '#fff', fontSize: 13 },
-  optionText: { color: colors.text, fontSize: 16, flex: 1, fontWeight: '500' },
+  optionPressed: { backgroundColor: colors.surface2, transform: [{ translateY: 2 }], borderBottomWidth: 2, marginBottom: 2 },
+  optionCorrect: { borderColor: answerFeedback.correct.border, borderBottomColor: answerFeedback.correct.border, backgroundColor: answerFeedback.correct.bg },
+  optionWrong: { borderColor: answerFeedback.wrong.border, borderBottomColor: answerFeedback.wrong.border, backgroundColor: answerFeedback.wrong.bg },
+  badge: { width: 32, height: 32, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontSize: 14, fontWeight: '800' },
+  optionText: { color: colors.text, fontSize: 16, flex: 1, fontWeight: '600' },
   feedback: {
     marginTop: 16,
     padding: 14,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: colors.border,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.borderStrong,
     gap: 6,
   },
   feedbackTitle: { fontSize: 15, fontWeight: '700' },

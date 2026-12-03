@@ -1,24 +1,29 @@
-import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { interpolate, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { interpolate, interpolateColor, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Glass, LIQUID_GLASS } from '@/components/Glass';
 import { colors } from '@/theme';
 
-function Dot({ index, progress, label, onPress }: { index: number; progress: SharedValue<number>; label: string; onPress: () => void }) {
-  const style = useAnimatedStyle(() => {
+function Tab({ index, progress, label, onPress }: { index: number; progress: SharedValue<number>; label: string; onPress: () => void }) {
+  const bgStyle = useAnimatedStyle(() => {
     const d = Math.min(1, Math.abs(progress.value - index));
-    return {
-      width: interpolate(d, [0, 1], [22, 6]),
-      opacity: interpolate(d, [0, 1], [0.95, 0.35]),
-    };
+    return { opacity: interpolate(d, [0, 1], [1, 0]) };
+  });
+  const textStyle = useAnimatedStyle(() => {
+    const d = Math.min(1, Math.abs(progress.value - index));
+    return { color: interpolateColor(d, [0, 1], [colors.text, colors.muted]) };
   });
   return (
-    <Pressable hitSlop={12} onPress={onPress} accessibilityRole="tab" accessibilityLabel={label}>
-      <Animated.View style={[styles.dot, style]} />
+    <Pressable onPress={onPress} style={styles.tab} accessibilityRole="tab" accessibilityLabel={label}>
+      <Animated.View style={[styles.tabActiveBg, bgStyle]} />
+      <Animated.Text numberOfLines={1} style={[styles.tabText, textStyle]}>
+        {label}
+      </Animated.Text>
     </Pressable>
   );
 }
 
-/** Subtle translucent page indicator; follows the finger while swiping. */
+/** Flat bottom tab bar: white pill, light borders, charcoal active label; follows the finger while swiping. */
 export function PagerIndicator({
   progress,
   labels,
@@ -31,27 +36,36 @@ export function PagerIndicator({
   const insets = useSafeAreaInsets();
   return (
     <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      <View style={styles.pill}>
+      <Glass style={styles.bar} fallbackStyle={styles.barFallback}>
         {labels.map((label, i) => (
-          <Dot key={label} index={i} progress={progress} label={label} onPress={() => onSelect(i)} />
+          <Tab key={label} index={i} progress={progress} label={label} onPress={() => onSelect(i)} />
         ))}
-      </View>
+      </Glass>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', paddingTop: 6 },
-  pill: {
+  wrap: { alignItems: 'center', paddingTop: 6, paddingHorizontal: 16 },
+  bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    alignSelf: 'stretch',
+    padding: 4,
+    gap: 4,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.06)',
-    borderWidth: 1,
-    borderColor: colors.border,
   },
-  dot: { height: 6, borderRadius: 3, backgroundColor: colors.text },
+  barFallback: { borderBottomWidth: 4, borderBottomColor: colors.borderStrong },
+  tab: { flex: 1, height: 38, borderRadius: 999, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  // On glass the selected tab is a soft milky lens; on the solid bar it is the old light-grey pill.
+  tabActiveBg: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: 999,
+    backgroundColor: LIQUID_GLASS ? 'rgba(255,255,255,0.55)' : colors.surface2,
+  },
+  tabText: { fontSize: 13, fontWeight: '800' },
 });

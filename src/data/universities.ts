@@ -35,20 +35,20 @@ export interface Program {
 }
 
 export const UNIVERSITIES: University[] = [
-  { id: 'nu', short: { ru: 'NU', kk: 'NU' }, name: { ru: 'Назарбаев Университет', kk: 'Назарбаев Университеті' }, city: { ru: 'Астана', kk: 'Астана' }, prestige: 5 },
-  { id: 'kbtu', short: { ru: 'KBTU', kk: 'KBTU' }, name: { ru: 'Казахстанско-Британский технический университет', kk: 'Қазақстан-Британ техникалық университеті' }, city: { ru: 'Алматы', kk: 'Алматы' }, prestige: 5 },
-  { id: 'satbayev', short: { ru: 'Satbayev', kk: 'Satbayev' }, name: { ru: 'Satbayev University', kk: 'Satbayev University' }, city: { ru: 'Алматы', kk: 'Алматы' }, prestige: 4 },
-  { id: 'kaznu', short: { ru: 'КазНУ', kk: 'ҚазҰУ' }, name: { ru: 'КазНУ им. аль-Фараби', kk: 'әл-Фараби атындағы ҚазҰУ' }, city: { ru: 'Алматы', kk: 'Алматы' }, prestige: 4 },
-  { id: 'enu', short: { ru: 'ЕНУ', kk: 'ЕҰУ' }, name: { ru: 'ЕНУ им. Л. Н. Гумилёва', kk: 'Л. Н. Гумилев атындағы ЕҰУ' }, city: { ru: 'Астана', kk: 'Астана' }, prestige: 4 },
-  { id: 'aitu', short: { ru: 'AITU', kk: 'AITU' }, name: { ru: 'Astana IT University', kk: 'Astana IT University' }, city: { ru: 'Астана', kk: 'Астана' }, prestige: 4 },
-  { id: 'sdu', short: { ru: 'SDU', kk: 'SDU' }, name: { ru: 'SDU University', kk: 'SDU University' }, city: { ru: 'Каскелен', kk: 'Қаскелең' }, prestige: 3 },
-  { id: 'kaznmu', short: { ru: 'КазНМУ', kk: 'ҚазҰМУ' }, name: { ru: 'КазНМУ им. С. Асфендиярова', kk: 'С. Асфендияров атындағы ҚазҰМУ' }, city: { ru: 'Алматы', kk: 'Алматы' }, prestige: 4 },
-  { id: 'amu', short: { ru: 'МУА', kk: 'АМУ' }, name: { ru: 'Медицинский университет Астана', kk: 'Астана медицина университеті' }, city: { ru: 'Астана', kk: 'Астана' }, prestige: 3 },
-  { id: 'smu', short: { ru: 'МУС', kk: 'СМУ' }, name: { ru: 'Медицинский университет Семей', kk: 'Семей медицина университеті' }, city: { ru: 'Семей', kk: 'Семей' }, prestige: 2 },
-  { id: 'narxoz', short: { ru: 'Narxoz', kk: 'Narxoz' }, name: { ru: 'Университет Нархоз', kk: 'Нархоз университеті' }, city: { ru: 'Алматы', kk: 'Алматы' }, prestige: 3 },
-  { id: 'karu', short: { ru: 'КарУ', kk: 'ҚарУ' }, name: { ru: 'КарУ им. Е. А. Букетова', kk: 'Е. А. Бөкетов атындағы ҚарУ' }, city: { ru: 'Караганда', kk: 'Қарағанды' }, prestige: 3 },
-  { id: 'ktu', short: { ru: 'КарТУ', kk: 'ҚарТУ' }, name: { ru: 'КарТУ им. А. Сагинова', kk: 'Ә. Сағынов атындағы ҚарТУ' }, city: { ru: 'Караганда', kk: 'Қарағанды' }, prestige: 2 },
-  { id: 'auezov', short: { ru: 'ЮКУ', kk: 'ОҚУ' }, name: { ru: 'ЮКУ им. М. Ауэзова', kk: 'М. Әуезов атындағы ОҚУ' }, city: { ru: 'Шымкент', kk: 'Шымкент' }, prestige: 2 },
+  { id: 'nu', short: { ru: 'NU', kk: 'NU', en: 'NU' }, name: { ru: 'Назарбаев Университет', kk: 'Назарбаев Университеті', en: 'Nazarbayev University' }, city: { ru: 'Астана', kk: 'Астана', en: 'Astana' }, prestige: 5 },
+  { id: 'kbtu', short: { ru: 'KBTU', kk: 'KBTU', en: 'KBTU' }, name: { ru: 'Казахстанско-Британский технический университет', kk: 'Қазақстан-Британ техникалық университеті', en: 'Kazakh-British Technical University' }, city: { ru: 'Алматы', kk: 'Алматы', en: 'Almaty' }, prestige: 5 },
+  { id: 'satbayev', short: { ru: 'Satbayev', kk: 'Satbayev', en: 'Satbayev' }, name: { ru: 'Satbayev University', kk: 'Satbayev University', en: 'Satbayev University' }, city: { ru: 'Алматы', kk: 'Алматы', en: 'Almaty' }, prestige: 4 },
+  { id: 'kaznu', short: { ru: 'КазНУ', kk: 'ҚазҰУ', en: 'KazNU' }, name: { ru: 'КазНУ им. аль-Фараби', kk: 'әл-Фараби атындағы ҚазҰУ', en: 'Al-Farabi Kazakh National University' }, city: { ru: 'Алматы', kk: 'Алматы', en: 'Almaty' }, prestige: 4 },
+  { id: 'enu', short: { ru: 'ЕНУ', kk: 'ЕҰУ', en: 'ENU' }, name: { ru: 'ЕНУ им. Л. Н. Гумилёва', kk: 'Л. Н. Гумилев атындағы ЕҰУ', en: 'L. N. Gumilyov Eurasian National University' }, city: { ru: 'Астана', kk: 'Астана', en: 'Astana' }, prestige: 4 },
+  { id: 'aitu', short: { ru: 'AITU', kk: 'AITU', en: 'AITU' }, name: { ru: 'Astana IT University', kk: 'Astana IT University', en: 'Astana IT University' }, city: { ru: 'Астана', kk: 'Астана', en: 'Astana' }, prestige: 4 },
+  { id: 'sdu', short: { ru: 'SDU', kk: 'SDU', en: 'SDU' }, name: { ru: 'SDU University', kk: 'SDU University', en: 'SDU University' }, city: { ru: 'Каскелен', kk: 'Қаскелең', en: 'Kaskelen' }, prestige: 3 },
+  { id: 'kaznmu', short: { ru: 'КазНМУ', kk: 'ҚазҰМУ', en: 'KazNMU' }, name: { ru: 'КазНМУ им. С. Асфендиярова', kk: 'С. Асфендияров атындағы ҚазҰМУ', en: 'Asfendiyarov Kazakh National Medical University' }, city: { ru: 'Алматы', kk: 'Алматы', en: 'Almaty' }, prestige: 4 },
+  { id: 'amu', short: { ru: 'МУА', kk: 'АМУ', en: 'AMU' }, name: { ru: 'Медицинский университет Астана', kk: 'Астана медицина университеті', en: 'Astana Medical University' }, city: { ru: 'Астана', kk: 'Астана', en: 'Astana' }, prestige: 3 },
+  { id: 'smu', short: { ru: 'МУС', kk: 'СМУ', en: 'SMU' }, name: { ru: 'Медицинский университет Семей', kk: 'Семей медицина университеті', en: 'Semey Medical University' }, city: { ru: 'Семей', kk: 'Семей', en: 'Semey' }, prestige: 2 },
+  { id: 'narxoz', short: { ru: 'Narxoz', kk: 'Narxoz', en: 'Narxoz' }, name: { ru: 'Университет Нархоз', kk: 'Нархоз университеті', en: 'Narxoz University' }, city: { ru: 'Алматы', kk: 'Алматы', en: 'Almaty' }, prestige: 3 },
+  { id: 'karu', short: { ru: 'КарУ', kk: 'ҚарУ', en: 'KarU' }, name: { ru: 'КарУ им. Е. А. Букетова', kk: 'Е. А. Бөкетов атындағы ҚарУ', en: 'Buketov Karaganda University' }, city: { ru: 'Караганда', kk: 'Қарағанды', en: 'Karaganda' }, prestige: 3 },
+  { id: 'ktu', short: { ru: 'КарТУ', kk: 'ҚарТУ', en: 'KarTU' }, name: { ru: 'КарТУ им. А. Сагинова', kk: 'Ә. Сағынов атындағы ҚарТУ', en: 'Saginov Karaganda Technical University' }, city: { ru: 'Караганда', kk: 'Қарағанды', en: 'Karaganda' }, prestige: 2 },
+  { id: 'auezov', short: { ru: 'ЮКУ', kk: 'ОҚУ', en: 'SKU' }, name: { ru: 'ЮКУ им. М. Ауэзова', kk: 'М. Әуезов атындағы ОҚУ', en: 'Auezov South Kazakhstan University' }, city: { ru: 'Шымкент', kk: 'Шымкент', en: 'Shymkent' }, prestige: 2 },
 ];
 
 /** Universities a student can pick as their dream target in the profile. */
@@ -58,21 +58,22 @@ export const getUniversity = (id: string): University =>
   UNIVERSITIES.find((u) => u.id === id) ?? UNIVERSITIES[0]!;
 
 const GOP: Record<string, L10n> = {
-  B044: { ru: 'Менеджмент и управление', kk: 'Менеджмент және басқару' },
-  B046: { ru: 'Финансы, экономика, банковское и страховое дело', kk: 'Қаржы, экономика, банк және сақтандыру ісі' },
-  B050: { ru: 'Биологические и смежные науки', kk: 'Биологиялық және сабақтас ғылымдар' },
-  B053: { ru: 'Химия', kk: 'Химия' },
-  B054: { ru: 'Физика', kk: 'Физика' },
-  B057: { ru: 'Информационные технологии', kk: 'Ақпараттық технологиялар' },
-  B058: { ru: 'Информационная безопасность', kk: 'Ақпараттық қауіпсіздік' },
-  B062: { ru: 'Электротехника и энергетика', kk: 'Электр техникасы және энергетика' },
-  B071: { ru: 'Горное дело и добыча полезных ископаемых', kk: 'Тау-кен ісі және пайдалы қазбаларды өндіру' },
-  B086: { ru: 'Общая медицина', kk: 'Жалпы медицина' },
+  B044: { ru: 'Менеджмент и управление', kk: 'Менеджмент және басқару', en: 'Management and administration' },
+  B046: { ru: 'Финансы, экономика, банковское и страховое дело', kk: 'Қаржы, экономика, банк және сақтандыру ісі', en: 'Finance, economics, banking and insurance' },
+  B050: { ru: 'Биологические и смежные науки', kk: 'Биологиялық және сабақтас ғылымдар', en: 'Biological and related sciences' },
+  B053: { ru: 'Химия', kk: 'Химия', en: 'Chemistry' },
+  B054: { ru: 'Физика', kk: 'Физика', en: 'Physics' },
+  B057: { ru: 'Информационные технологии', kk: 'Ақпараттық технологиялар', en: 'Information technology' },
+  B058: { ru: 'Информационная безопасность', kk: 'Ақпараттық қауіпсіздік', en: 'Information security' },
+  B062: { ru: 'Электротехника и энергетика', kk: 'Электр техникасы және энергетика', en: 'Electrical engineering and power' },
+  B071: { ru: 'Горное дело и добыча полезных ископаемых', kk: 'Тау-кен ісі және пайдалы қазбаларды өндіру', en: 'Mining and mineral extraction' },
+  B086: { ru: 'Общая медицина', kk: 'Жалпы медицина', en: 'General medicine' },
 };
 
 const NU_NOTE: L10n = {
   ru: 'NU проводит собственный отбор (NUET/IELTS) — вероятность по баллу ЕНТ условна.',
   kk: 'NU өз іріктеуін өткізеді (NUET/IELTS) — ҰБТ балы бойынша ықтималдық шартты.',
+  en: 'NU runs its own selection (NUET/IELTS) — the UNT-based probability is only indicative.',
 };
 
 const MIN_GENERAL = 50;

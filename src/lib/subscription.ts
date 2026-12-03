@@ -1,0 +1,178 @@
+import { Platform } from 'react-native';
+import { useUserStore } from '@/store/userStore';
+
+/**
+ * AiqynAI Premium — monthly auto-renewable subscription through Apple In-App Purchase
+ * (StoreKit 2 via expo-iap). Premium removes the daily limit on AI mentor questions.
+ *
+ * The product ID must match the subscription created in App Store Connect
+ * (Subscriptions → your group → Product ID). Override with EXPO_PUBLIC_IAP_PRODUCT_ID.
+ *
+ * Entitlement is read from StoreKit on the device (Apple signs the transactions). There is
+ * no server-side receipt validation yet, so the free-question limit is enforced in the app.
+ */
+export const PREMIUM_PRODUCT_ID = process.env.EXPO_PUBLIC_IAP_PRODUCT_ID?.trim() || 'kz.aiqyn.app.premium.monthly';
+
+/** Free AI mentor questions per day without Premium. */
+export const FREE_DAILY_QUESTIONS = 10;
+
+/** Apple's standard licence agreement — linked from the paywall as the Terms of Use (guideline 3.1.2). */
+export const TERMS_OF_USE_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+
+type IapModule = typeof import('expo-iap');
+
+let iap: IapModule | null | undefined;
+
+/** expo-iap is a native module: it does not exist in Expo Go, so load it lazily and tolerate its absence. */
+function getIap(): IapModule | null {
+  if (iap !== undefined) return iap;
+  if (Platform.OS !== 'ios' && Platform.OS !== 'android') return (iap = null);
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    iap = require('expo-iap') as IapModule;
+  } catch {
+    iap = null;
+  }
+  return iap;
+}
+
+export const isStoreAvailable = () => getIap() !== null;
+
+export interface PremiumProduct {
+  id: string;
+  title: string;
+  /** Localised price from the App Store, e.g. "3 500,00 ₸". */
+  price: string;
+}
+
+let connected: Promise<boolean> | null = null;
+let listeners: { remove: () => void }[] = [];
+
+function setPremium(premium: boolean) {
+  if (useUserStore.getState().premium !== premium) useUserStore.getState().setPremium(premium);
+}
+
+/** Re-reads the active subscription from StoreKit and updates the cached flag. */
+export async function refreshPremium(): Promise<boolean> {
+  const m = getIap();
+  if (!m || !(await connect())) return useUserStore.getState().premium;
+  try {
+    const subs = await m.getActiveSubscriptions([PREMIUM_PRODUCT_ID]);
+    const active = subs.some((s) => s.productId === PREMIUM_PRODUCT_ID && s.isActive);
+    setPremium(active);
+    return active;
+  } catch {
+    return useUserStore.getState().premium;
+  }
+}
+
+function connect(): Promise<boolean> {
+  const m = getIap();
+  if (!m) return Promise.resolve(false);
+  if (!connected) {
+    connected = m
+      .initConnection()
+      .then(() => {
+        listeners.forEach((l) => l.remove());
+        listeners = [
+          // Purchases (new, renewed, restored, approved Ask to Buy) arrive here, not from requestPurchase().
+          m.purchaseUpdatedListener(async (purchase) => {
+            if (purchase.productId !== PREMIUM_PRODUCT_ID) return;
+            try {
+              await m.finishTransaction({ purchase, isConsumable: false });
+            } finally {
+              void refreshPremium();
+            }
+          }),
+        ];
+        return true;
+      })
+      .catch(() => {
+        connected = null;
+        return false;
+      });
+  }
+  return connected;
+}
+
+/** Call once at startup: connects to the store and syncs the Premium flag. */
+export async function initSubscriptions(): Promise<void> {
+  if (await connect()) await refreshPremium();
+}
+
+export async function loadPremiumProduct(): Promise<PremiumProduct | null> {
+  const m = getIap();
+  if (!m || !(await connect())) return null;
+  try {
+    const products = await m.fetchProducts({ skus: [PREMIUM_PRODUCT_ID], type: 'subs' });
+    const p = (products ?? []).find((x) => x.id === PREMIUM_PRODUCT_ID);
+    if (!p) return null;
+    return { id: p.id, title: p.displayName || p.title || 'AiqynAI Premium', price: p.displayPrice };
+  } catch {
+    return null;
+  }
+}
+
+export type PurchaseOutcome = 'purchased' | 'cancelled' | 'pending' | 'failed' | 'unavailable';
+
+/** Opens Apple's purchase sheet and resolves once StoreKit reports the result. */
+export async function buyPremium(): Promise<PurchaseOutcome> {
+  const m = getIap();
+  if (!m || !(await connect())) return 'unavailable';
+  return new Promise<PurchaseOutcome>((resolve) => {
+    let done = false;
+    const finish = (o: PurchaseOutcome) => {
+      if (done) return;
+      done = true;
+      ok.remove();
+      err.remove();
+      resolve(o);
+    };
+    const ok = m.purchaseUpdatedListener((purchase) => {
+      if (purchase.productId === PREMIUM_PRODUCT_ID) finish(purchase.purchaseState === 'pending' ? 'pending' : 'purchased');
+    });
+    const err = m.purchaseErrorListener((e) => {
+      const code = String((e as { code?: string }).code ?? '').toLowerCase();
+      finish(code.includes('cancel') ? 'cancelled' : 'failed');
+    });
+    m.requestPurchase({ request: { apple: { sku: PREMIUM_PRODUCT_ID }, google: { skus: [PREMIUM_PRODUCT_ID] } }, type: 'subs' }).catch(
+      (e: unknown) => {
+        const code = String((e as { code?: string })?.code ?? '').toLowerCase();
+        finish(code.includes('cancel') ? 'cancelled' : 'failed');
+      },
+    );
+  });
+}
+
+/** "Restore Purchases" — required by App Review for subscriptions. */
+export async function restorePremium(): Promise<boolean> {
+  const m = getIap();
+  if (!m || !(await connect())) return false;
+  try {
+    await m.restorePurchases();
+  } catch {
+    // Fall through to a fresh entitlement check either way.
+  }
+  return refreshPremium();
+}
+
+/** Apple's own "Manage subscription" screen (cancel / change plan). */
+export async function manageSubscription(): Promise<void> {
+  const m = getIap();
+  if (!m || !(await connect())) return;
+  try {
+    await m.deepLinkToSubscriptions({});
+  } catch {
+    // Not fatal: users can also manage it in Settings → Apple ID → Subscriptions.
+  }
+}
+
+// ── Daily question allowance ────────────────────────────────────────────
+
+/** Questions left today for a free user (Infinity with Premium). */
+export function questionsLeft(today: string): number {
+  const s = useUserStore.getState();
+  if (s.premium) return Infinity;
+  const used = s.aiUsage.date === today ? s.aiUsage.count : 0;
+  return Math.max(0, FREE_DAILY_QUESTIONS - used);
+}

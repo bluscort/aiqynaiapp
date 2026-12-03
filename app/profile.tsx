@@ -1,18 +1,26 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActionSheetIOS, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Avatar } from '@/components/Avatar';
 import { RadarChart } from '@/components/RadarChart';
+import { PRIVACY_POLICY_URL, SUPPORT_EMAIL } from '@/config';
 import { Card, Chip, Label, Segmented } from '@/components/ui';
 import { COMBOS, SUBJECTS, SUBJECT_LABELS, SUBJECT_SHORT } from '@/data/combos';
+import { resolveTarget } from '@/data/target';
 import { TARGET_UNIVERSITY_IDS, getUniversity } from '@/data/universities';
+import { WORLD_UNIVERSITY_COUNT } from '@/data/worldUniversities';
 import { useMascot } from '@/hooks/useMascot';
 import { useLang, useT, type Lang } from '@/i18n';
-import { initials, levelFromXp } from '@/lib/format';
+import { todayKey } from '@/lib/date';
+import { pickPhotoFromLibrary, removePhoto, takePhoto, type PhotoResult } from '@/lib/avatar';
+import { levelFromXp } from '@/lib/format';
+import { FREE_DAILY_QUESTIONS, manageSubscription, questionsLeft } from '@/lib/subscription';
 import { cancelReminders, scheduleDailyReminder } from '@/lib/notifications';
 import { useUserStore } from '@/store/userStore';
 import { colors, radius } from '@/theme';
+import { GlassIconButton } from '@/components/Glass';
 
 const REMINDER_HOURS = [8, 16, 19, 21];
 const DEFAULT_NAME = 'Абитуриент';
@@ -54,6 +62,35 @@ export default function Profile() {
     if (store.reminders.enabled) await scheduleDailyReminder(hour, 0, lang);
   };
 
+  const target = resolveTarget(store.targetUniId, lang);
+
+  const afterPhoto = (result: PhotoResult) => {
+    if (result === 'denied') Alert.alert(t('photoTitle'), t('photoDenied'));
+    else if (result === 'failed') Alert.alert(t('photoTitle'), t('photoFailed'));
+  };
+  const editPhoto = () => {
+    const actions: { label: string; run: () => void; destructive?: boolean }[] = [
+      { label: t('photoLibrary'), run: () => void pickPhotoFromLibrary().then(afterPhoto) },
+      { label: t('photoCamera'), run: () => void takePhoto().then(afterPhoto) },
+      ...(store.avatarFile ? [{ label: t('photoRemove'), run: removePhoto, destructive: true }] : []),
+    ];
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          title: t('photoTitle'),
+          options: [...actions.map((a) => a.label), t('cancel')],
+          cancelButtonIndex: actions.length,
+          destructiveButtonIndex: actions.findIndex((a) => a.destructive),
+        },
+        (i) => actions[i]?.run(),
+      );
+    } else {
+      Alert.alert(t('photoTitle'), undefined, [
+        ...actions.map((a) => ({ text: a.label, onPress: a.run, style: a.destructive ? ('destructive' as const) : ('default' as const) })),
+        { text: t('cancel'), style: 'cancel' as const },
+      ]);
+    }
+  };
   const hasStats = SUBJECTS.some((s) => (store.subjectXp[s] ?? 0) > 0);
   const battles = store.arena.wins + store.arena.losses + store.arena.draws;
 
@@ -61,31 +98,32 @@ export default function Profile() {
     <View style={[styles.root, { paddingTop: Math.max(insets.top, 12) }]}>
       <View style={styles.header}>
         <Text style={styles.title}>{t('profileTitle')}</Text>
-        <Pressable onPress={() => router.back()} hitSlop={12} style={styles.close} accessibilityRole="button" accessibilityLabel={t('close')}>
-          <Ionicons name="close" size={22} color={colors.text} />
-        </Pressable>
+        <GlassIconButton icon="close" onPress={() => router.back()} label={t('close')} />
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]} keyboardShouldPersistTaps="handled">
         <View style={styles.identity}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initials(name)}</Text>
-          </View>
+          <Pressable onPress={editPhoto} style={styles.avatarWrap} accessibilityRole="button" accessibilityLabel={t('photoTitle')}>
+            <Avatar size={64} />
+            <View style={styles.cameraBadge}>
+              <Ionicons name="camera" size={13} color="#fff" />
+            </View>
+          </Pressable>
           <View style={styles.flex}>
             <Text style={styles.name} numberOfLines={1}>
               {store.name}
             </Text>
             <Text style={styles.sub}>
-              Lvl {levelFromXp(store.xp)} · {getUniversity(store.targetUniId).short[lang]} · {t('gradeN', { n: store.grade })}
+              Lvl {levelFromXp(store.xp)} · {t('gradeN', { n: store.grade })}
             </Text>
           </View>
         </View>
 
         <View style={styles.statsRow}>
           {[
+            { label: t('levelLabel'), value: levelFromXp(store.xp) },
             { label: t('totalXp'), value: store.xp },
             { label: t('streakLabel'), value: `🔥 ${streak}` },
-            { label: t('coinsLabel'), value: `🪙 ${store.coins}` },
             { label: t('battles'), value: battles },
           ].map((s) => (
             <View key={s.label} style={styles.statBox}>
@@ -98,6 +136,27 @@ export default function Profile() {
         </View>
 
         <Card style={styles.section}>
+          <Label>{t('premiumSection')}</Label>
+          {store.premium ? (
+            <>
+              <Text style={styles.premiumOn}>{t('premiumActive')}</Text>
+              <Pressable onPress={() => void manageSubscription()} style={styles.linkRow} accessibilityRole="button">
+                <Ionicons name="settings-outline" size={18} color={colors.cyan} />
+                <Text style={styles.link}>{t('premiumManage')}</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <Text style={styles.muted}>{t('questionsLeft', { n: questionsLeft(todayKey()), free: FREE_DAILY_QUESTIONS })}</Text>
+              <Pressable onPress={() => router.push('/paywall')} style={styles.premiumButton} accessibilityRole="button">
+                <Ionicons name="sparkles" size={18} color="#fff" />
+                <Text style={styles.premiumButtonText}>{t('premiumTitle')}</Text>
+              </Pressable>
+            </>
+          )}
+        </Card>
+
+        <Card style={styles.section}>
           <Label>{t('language')}</Label>
           <Segmented
             value={lang}
@@ -105,6 +164,7 @@ export default function Profile() {
             options={[
               { value: 'ru', label: 'Русский' },
               { value: 'kk', label: 'Қазақша' },
+              { value: 'en', label: 'English' },
             ]}
           />
         </Card>
@@ -125,6 +185,24 @@ export default function Profile() {
 
           <View style={styles.divider} />
           <Label>{t('targetUni')}</Label>
+          <Pressable
+            onPress={() => router.push('/university')}
+            style={({ pressed }) => [styles.uniField, pressed && styles.pressed]}
+            accessibilityRole="search"
+            accessibilityLabel={t('uniSearchField', { n: WORLD_UNIVERSITY_COUNT })}
+          >
+            <Ionicons name="search" size={18} color={colors.faint} />
+            <View style={styles.flex}>
+              <Text style={styles.uniName} numberOfLines={1}>
+                {target.name}
+              </Text>
+              <Text style={styles.uniPlace} numberOfLines={1}>
+                {target.location}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={colors.faint} />
+          </Pressable>
+          <Text style={styles.uniHint}>{t('uniSearchField', { n: WORLD_UNIVERSITY_COUNT.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU') })}</Text>
           <View style={styles.chips}>
             {TARGET_UNIVERSITY_IDS.map((id) => (
               <Chip
@@ -181,7 +259,7 @@ export default function Profile() {
             <Switch
               value={store.reminders.enabled}
               onValueChange={(v) => void toggleReminders(v)}
-              trackColor={{ true: colors.lime, false: '#2A2F3A' }}
+              trackColor={{ true: colors.lime, false: colors.borderStrong }}
               thumbColor="#fff"
             />
           </View>
@@ -198,6 +276,34 @@ export default function Profile() {
             ))}
           </View>
         </Card>
+
+        <Card style={styles.section}>
+          <Label>{t('privacySection')}</Label>
+          <View style={styles.toggleRow}>
+            <Text style={[styles.toggleLabel, styles.flex]}>{t('aiConsentToggle')}</Text>
+            <Switch
+              value={store.aiConsent}
+              onValueChange={store.setAIConsent}
+              trackColor={{ true: colors.lime, false: colors.borderStrong }}
+              thumbColor="#fff"
+            />
+          </View>
+          <Text style={[styles.muted, styles.timeLabel]}>{t('aiConsentHint')}</Text>
+          {!!PRIVACY_POLICY_URL && (
+            <Pressable onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)} style={styles.linkRow} accessibilityRole="link">
+              <Ionicons name="shield-checkmark-outline" size={18} color={colors.cyan} />
+              <Text style={styles.link}>{t('privacyPolicy')}</Text>
+            </Pressable>
+          )}
+          {!!SUPPORT_EMAIL && (
+            <Pressable onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} style={styles.linkRow} accessibilityRole="link">
+              <Ionicons name="mail-outline" size={18} color={colors.cyan} />
+              <Text style={styles.link}>
+                {t('support')}: {SUPPORT_EMAIL}
+              </Text>
+            </Pressable>
+          )}
+        </Card>
       </ScrollView>
     </View>
   );
@@ -208,25 +314,22 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 8 },
   title: { color: colors.text, fontSize: 24, fontWeight: '800' },
-  close: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   content: { paddingHorizontal: 16, paddingTop: 8 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.lime,
+  avatarWrap: { width: 64, height: 64 },
+  cameraBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.cyan,
+    borderWidth: 2,
+    borderColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: { color: colors.limeInk, fontSize: 20, fontWeight: '900' },
   name: { color: colors.text, fontSize: 20, fontWeight: '800' },
   sub: { color: colors.muted, fontSize: 13, marginTop: 2 },
   statsRow: { flexDirection: 'row', gap: 8, marginTop: 18 },
@@ -236,8 +339,10 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: colors.border,
+    borderBottomWidth: 4,
+    borderBottomColor: colors.borderStrong,
   },
   statValue: { color: colors.text, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
   statLabel: { color: colors.faint, fontSize: 11, marginTop: 3 },
@@ -249,8 +354,25 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: radius.sm,
     backgroundColor: colors.surface2,
+    borderWidth: 2,
+    borderColor: colors.border,
   },
-  divider: { height: 1, backgroundColor: colors.border, marginVertical: 14 },
+  divider: { height: 2, backgroundColor: colors.border, marginVertical: 14 },
+  uniField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: radius.sm,
+    backgroundColor: colors.surface2,
+    borderWidth: 2,
+    borderColor: colors.border,
+  },
+  pressed: { opacity: 0.7 },
+  uniName: { color: colors.text, fontSize: 16, fontWeight: '700' },
+  uniPlace: { color: colors.muted, fontSize: 13, marginTop: 1 },
+  uniHint: { color: colors.faint, fontSize: 12, marginTop: 6, marginBottom: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   radar: { alignItems: 'center' },
   legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 4 },
@@ -259,5 +381,19 @@ const styles = StyleSheet.create({
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   toggleLabel: { color: colors.text, fontSize: 15 },
   error: { color: colors.red, fontSize: 12, marginTop: 6 },
+  premiumOn: { color: colors.lime, fontSize: 15, fontWeight: '800' },
+  premiumButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 12,
+    paddingVertical: 12,
+    borderRadius: radius.md,
+    backgroundColor: colors.cyan,
+  },
+  premiumButtonText: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
+  link: { color: colors.cyan, fontSize: 15, fontWeight: '600' },
   timeLabel: { marginTop: 12, marginBottom: 8, fontSize: 13 },
 });

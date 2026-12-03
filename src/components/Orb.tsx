@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useId } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -18,56 +18,40 @@ import type { Mood } from '@/lib/mascot';
 
 interface MoodLook {
   core: [string, string, string];
-  halo: string;
-  haloEdge: string;
   outline: string;
   outlineWidth: number;
   highlight: number;
   /** Half-period of one breath, ms. */
   duration: number;
-  glowOpacity: [number, number];
-  glowScale: [number, number];
   coreScale: [number, number];
 }
 
 const LOOKS: Record<Mood, MoodLook> = {
-  // Calm, vibrant breathing glow.
+  // Calm, vibrant breathing.
   happy: {
-    core: ['#A5F3FC', '#6366F1', '#7C3AED'],
-    halo: '#22D3EE',
-    haloEdge: '#8B5CF6',
-    outline: 'rgba(255,255,255,0.22)',
-    outlineWidth: 1,
-    highlight: 0.32,
+    core: ['#93C5FD', '#2563EB', '#1E3A8A'],
+    outline: '#1E3A8A',
+    outlineWidth: 2,
+    highlight: 0.4,
     duration: 2400,
-    glowOpacity: [0.5, 0.95],
-    glowScale: [0.94, 1.1],
     coreScale: [0.97, 1.03],
   },
-  // Faint, sluggish amber pulse.
+  // Sluggish amber pulse.
   hungry: {
-    core: ['#FDE68A', '#F59E0B', '#78350F'],
-    halo: '#F59E0B',
-    haloEdge: '#B45309',
-    outline: 'rgba(253,230,138,0.25)',
-    outlineWidth: 1,
-    highlight: 0.2,
+    core: ['#FDE68A', '#F59E0B', '#92400E'],
+    outline: '#92400E',
+    outlineWidth: 2,
+    highlight: 0.3,
     duration: 4200,
-    glowOpacity: [0.12, 0.34],
-    glowScale: [0.97, 1.03],
     coreScale: [0.99, 1.01],
   },
-  // Dim gray body, red outline, jitter.
+  // Dim gray body, red dashed outline, jitter.
   critical: {
-    core: ['#52525B', '#27272A', '#0A0A0B'],
-    halo: '#EF4444',
-    haloEdge: '#3F3F46',
-    outline: 'rgba(239,68,68,0.85)',
-    outlineWidth: 2,
-    highlight: 0.08,
+    core: ['#A1A1AA', '#52525B', '#27272A'],
+    outline: '#DC2626',
+    outlineWidth: 3,
+    highlight: 0.12,
     duration: 1700,
-    glowOpacity: [0.04, 0.18],
-    glowScale: [0.98, 1.02],
     coreScale: [1, 1],
   },
 };
@@ -121,14 +105,6 @@ export function Orb({ mood, size = 180, thinking = false, onPress, onLongPress }
     };
   }, [mood, thinking, look.duration, pulse, jitter]);
 
-  const glowStyle = useAnimatedStyle(
-    () => ({
-      opacity: interpolate(pulse.value, [0, 1], look.glowOpacity),
-      transform: [{ scale: interpolate(pulse.value, [0, 1], look.glowScale) }],
-    }),
-    [mood],
-  );
-
   const coreStyle = useAnimatedStyle(
     () => ({
       transform: [
@@ -139,7 +115,6 @@ export function Orb({ mood, size = 180, thinking = false, onPress, onLongPress }
     [mood],
   );
 
-  const box = size * 1.9;
   const c = size / 2;
 
   return (
@@ -156,19 +131,6 @@ export function Orb({ mood, size = 180, thinking = false, onPress, onLongPress }
       accessibilityRole="button"
       accessibilityLabel={`Aiqyn: ${mood}`}
     >
-      <Animated.View pointerEvents="none" style={[styles.center, { width: box, height: box }, glowStyle]}>
-        <Svg width={box} height={box}>
-          <Defs>
-            <RadialGradient id={`${gid}h`} cx="50%" cy="50%" r="50%">
-              <Stop offset="0.3" stopColor={look.halo} stopOpacity={0.85} />
-              <Stop offset="0.6" stopColor={look.haloEdge} stopOpacity={0.3} />
-              <Stop offset="1" stopColor={look.haloEdge} stopOpacity={0} />
-            </RadialGradient>
-          </Defs>
-          <Circle cx={box / 2} cy={box / 2} r={box / 2} fill={`url(#${gid}h)`} />
-        </Svg>
-      </Animated.View>
-
       <Animated.View style={[{ width: size, height: size }, coreStyle]}>
         <Svg width={size} height={size}>
           <Defs>
@@ -181,7 +143,7 @@ export function Orb({ mood, size = 180, thinking = false, onPress, onLongPress }
           <Circle
             cx={c}
             cy={c}
-            r={c - look.outlineWidth}
+            r={c - look.outlineWidth / 2}
             fill={`url(#${gid}c)`}
             stroke={look.outline}
             strokeWidth={look.outlineWidth}
@@ -193,7 +155,3 @@ export function Orb({ mood, size = 180, thinking = false, onPress, onLongPress }
     </Pressable>
   );
 }
-
-const styles = StyleSheet.create({
-  center: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
-});

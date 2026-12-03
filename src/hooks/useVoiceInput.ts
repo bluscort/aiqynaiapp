@@ -1,4 +1,11 @@
-import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder } from 'expo-audio';
+import {
+  AudioModule,
+  AudioQuality,
+  IOSOutputFormat,
+  setAudioModeAsync,
+  useAudioRecorder,
+  type RecordingOptions,
+} from 'expo-audio';
 import { useCallback, useState } from 'react';
 import type { Lang } from '@/i18n/types';
 import { isAIConfigured, transcribeAudio } from '@/lib/ai';
@@ -6,9 +13,30 @@ import { isAIConfigured, transcribeAudio } from '@/lib/ai';
 export type VoiceState = 'idle' | 'recording' | 'transcribing';
 export type VoiceError = 'unavailable' | 'denied' | 'failed';
 
+/**
+ * Speech for Gemini: 16 kHz mono is plenty for voice. iOS records WAV (a format the Gemini API
+ * lists as supported); Android records AAC.
+ */
+const VOICE_RECORDING: RecordingOptions = {
+  extension: '.m4a',
+  sampleRate: 16000,
+  numberOfChannels: 1,
+  bitRate: 64000,
+  android: { outputFormat: 'mpeg4', audioEncoder: 'aac' },
+  ios: {
+    extension: '.wav',
+    outputFormat: IOSOutputFormat.LINEARPCM,
+    audioQuality: AudioQuality.HIGH,
+    linearPCMBitDepth: 16,
+    linearPCMIsBigEndian: false,
+    linearPCMIsFloat: false,
+  },
+  web: { mimeType: 'audio/webm', bitsPerSecond: 64000 },
+};
+
 /** Tap once to record, tap again to stop → transcribed text is handed to `onText`. */
 export function useVoiceInput(lang: Lang, onText: (text: string) => void, onError: (e: VoiceError) => void) {
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
+  const recorder = useAudioRecorder(VOICE_RECORDING);
   const [state, setState] = useState<VoiceState>('idle');
 
   const start = useCallback(async () => {

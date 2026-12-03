@@ -3,28 +3,79 @@
     "name": "AiqynAI",
     "slug": "aiqynai",
     "scheme": "aiqynai",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
-    "backgroundColor": "#07080C",
-    "newArchEnabled": true,
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FAF9F6",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "kz.aiqyn.app"
+      "bundleIdentifier": "kz.aiqyn.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "en",
+        "CFBundleAllowMixedLocalizations": true
+      }
     },
     "android": {
       "package": "kz.aiqyn.app",
-      "permissions": ["RECORD_AUDIO"]
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FAF9F6"
+      },
+      "permissions": [
+        "RECORD_AUDIO",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
+    },
+    "locales": {
+      "ru": "./locales/ru.json",
+      "kk": "./locales/kk.json"
     },
     "plugins": [
       "expo-router",
       [
         "expo-audio",
         {
-          "microphonePermission": "AiqynAI использует микрофон, чтобы ты мог задавать вопросы голосом."
+          "microphonePermission": "AiqynAI uses the microphone so you can ask your AI mentor questions by voice. Recordings are sent for speech recognition only."
         }
       ],
-      "expo-notifications"
-    ]
+      "expo-notifications",
+      "expo-asset",
+      "expo-font",
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#FAF9F6"
+        }
+      ],
+      "expo-iap",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "AiqynAI uses your photo library only when you choose a profile photo. The photo stays on your device.",
+          "cameraPermission": "AiqynAI uses the camera only when you take a profile photo. The photo stays on your device.",
+          "microphonePermission": "AiqynAI uses the microphone so you can ask your AI mentor questions by voice. Recordings are sent for speech recognition only."
+        }
+      ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "e1560c3f-553d-468b-a7de-2559eab52472"
+      }
+    },
+    "owner": "bluscort"
   }
 }
