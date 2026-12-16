@@ -87,6 +87,13 @@ AiqynAI — карманный ИИ-ментор для поступления �
 
 Проходные баллы и требования — ориентир по данным прошлых лет и рейтингам; сверяйся с официальными источниками.
 
+Подписка AiqynAI Premium: 3 499 ₸ в месяц, продлевается автоматически, пока не отменена минимум за 24 часа до конца периода. Управлять подпиской и отменить её можно в настройках Apple ID.
+
+Условия использования (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Политика конфиденциальности: https://claude.ai/artifact/Xr8LP5tHLs97DtALNqWqzJ
+
+> ⚠️ Ссылка на EULA обязательна **в описании для каждого языка** карточки — без неё Apple отклоняет по 3.1.2 (автоматическая проверка). Цена в тексте должна совпадать с ценой подписки.
+
 ### Description (en)
 AiqynAI is a pocket AI mentor for getting into universities in Kazakhstan and worldwide.
 
@@ -99,13 +106,20 @@ AiqynAI is a pocket AI mentor for getting into universities in Kazakhstan and wo
 
 Cutoff scores and requirements are estimates based on past data and rankings — always check official sources.
 
+AiqynAI Premium subscription: 3,499 ₸ per month, renews automatically unless cancelled at least 24 hours before the end of the period. You can manage or cancel your subscription in your Apple ID settings.
+
+Terms of Use (EULA): https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
+Privacy Policy: https://claude.ai/artifact/Xr8LP5tHLs97DtALNqWqzJ
+
 ### Скриншоты
 Обязательно: iPhone 6.9" (1320 × 2868). Нужно 3–10 штук: главный экран с маскотом, чат с ИИ (решение задачи), Матчер ЕНТ, Матчер SAT/IELTS с результатами, поиск вуза, Арена.
 
 ## 6. App Privacy (раздел «Конфиденциальность приложения»)
 
-- Отслеживание (tracking): **Нет**.
-- Собираемые данные (все — только для «App Functionality», **не используются** для отслеживания):
+- Отслеживание (tracking): **Нет**. У **каждого** типа данных на вопрос «Used for tracking purposes?» — **No**. Иначе Apple отклоняет по 5.1.2(i) и требует App Tracking Transparency.
+- Purposes — **только App Functionality** (не отмечать Analytics: аналитики в приложении нет).
+- После правок обязательно **Publish** — без этого Apple видит старые ответы.
+- Собираемые данные:
 
 | Категория | Тип | Linked to user? | Почему |
 |---|---|---|---|
@@ -117,9 +131,20 @@ Cutoff scores and requirements are estimates based on past data and rankings —
 
 Геолокация, контакты, фото (фото профиля не покидает устройство), диагностика, данные об использовании — **не собираются**.
 
-## 7. Возрастной рейтинг
+## 7. Возрастной рейтинг (App Information → Age Rating)
 
-В анкете: насилие, нагота, азартные игры и т.д. — «Нет». На вопросы про пользовательский контент / ИИ-чат отвечай честно: есть ИИ-чат со свободным вводом текста, модерации ответов нет (только системные инструкции). Ожидаемый рейтинг — 13+ (или выше, если так решит анкета).
+Шаг 1 «Features» (левая колонка — No, правая — Yes):
+
+| Вопрос | Ответ |
+|---|---|
+| Unrestricted Web Access | No |
+| User-Generated Content | **Yes** (имена в Лидерборде) |
+| Social Media / Social Media Disabled for Users Under 13 | No |
+| **Messaging and Chat** | **Yes** — чат с ИИ; с «No» Apple отклоняет по 2.3.6 |
+| Shared Location | No |
+| Advertising | No |
+
+Шаги 2–7 (насилие, контент для взрослых, азартные игры, медицина и т.п.) — None / No; вопрос про ИИ-контент — Yes.
 
 ## 8. Заметки для ревьюера (App Review Information)
 
@@ -131,10 +156,29 @@ No login is required. To test the AI mentor, tap "Yes, I'm ready!" or the text f
 
 Контактные данные ревьюера: твоё имя, телефон, email.
 
-## 9. Отправка
+## 9. Отправка (новый интерфейс App Store Connect, «Draft Submissions»)
 
-App Store Connect → твоё приложение → версия 1.0 → выбери билд → «Добавить на проверку». Обычно проверка занимает 1–3 дня.
+На странице версии больше нет раздела «In-App Purchases and Subscriptions» — подписка отправляется через черновик заявки:
+
+1. Версия 1.0 → Build → нужный билд → Notes и видео → **Save** → **Add for Review** (версия попадёт в черновик).
+2. Subscriptions → группа → подписка → **Add for Review** (в тот же черновик). У группы должна быть своя локализация («Display Name and Description» группы), иначе — «You must add at least one subscription group localization».
+3. **Draft Submissions** (внизу справа) → должно быть 3 пункта: версия, подписка, группа → **Submit for Review**.
+4. Видео для ревьюера: запись экрана iPhone — в HEVC; перед загрузкой переведи в H.264 (`avconvert --preset Preset1920x1080 --source <файл> --output AiqynAI-review.mp4`).
+
+Не отправляй версию повторно через старую отклонённую заявку («Update Review»), если в черновике ждёт первая подписка — тогда они уйдут раздельно. После того как подписка один раз одобрена, «Update Review» можно использовать для правок метаданных.
+
+### Что уже было и как закрыто (декабрь 2026)
+| Отказ | Причина | Исправление |
+|---|---|---|
+| 2.1 Information Needed | Apple попросила видео и описание | видео с телефона + Notes из 8 пунктов |
+| 3.1.2 Subscriptions | нет ссылки на EULA в описании | EULA + политика в Description на всех языках |
+| 5.1.2(i) Data Use | в App Privacy было «used for tracking» | tracking: No у всех типов, Publish |
+| 2.3.6 Accurate Metadata | в Age Rating «Messaging and Chat» = No | Messaging and Chat = Yes, User-Generated Content = Yes |
+
+Apple проверяет на iPad Air: приложение только для iPhone и запускается на iPad в режиме совместимости.
+
+Сервер: бесплатный Supabase засыпает после ~7 дней без активности (статус INACTIVE) — тогда ИИ и Лидерборд не работают. Перед отправкой проверь, что проект Active; надёжнее тариф Pro.
 
 ## Обновления
 
-Изменил код → `eas build -p ios --profile production` → `eas submit -p ios --latest` → новая версия в App Store Connect. Для новой версии подними `version` в `app.json` (например, 1.0.1).
+Изменил код → `EAS_NO_VCS=1 npx eas-cli build -p ios --profile production --non-interactive --auto-submit` (собирает и сразу загружает в App Store Connect; номер билда растёт сам, ключ App Store Connect хранится в EAS) → новая версия в App Store Connect. Для новой версии в App Store подними `version` в `app.json` (например, 1.0.1).
