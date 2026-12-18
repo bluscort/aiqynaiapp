@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn, FadeInDown, FadeInUp, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,9 @@ import { WORLD_UNIVERSITY_COUNT, locationLabel, normalize, searchWorldUniversiti
 import { translate, type Lang } from '@/i18n';
 import { LANGS } from '@/i18n/types';
 import { EXAM_LABEL, EXAM_SCALE, formatExamScore, recommendedExam, type ExamId, type IntlExam } from '@/lib/intlMatcher';
+import { PRIVACY_POLICY_URL } from '@/config';
+import { isAIConfigured } from '@/lib/ai';
+import { SCREENSHOT_MODE } from '@/lib/screenshotMode';
 import { FREE_DAILY_QUESTIONS } from '@/lib/subscription';
 import { useUserStore } from '@/store/userStore';
 import { colors, radius } from '@/theme';
@@ -25,7 +28,7 @@ import { colors, radius } from '@/theme';
  * target university, Matcher exam (UNT / SAT / IELTS / TOEFL), profile subjects, scores.
  */
 
-type Step = 'lang' | 'name' | 'uni' | 'grade' | 'combo' | 'score' | 'done';
+type Step = 'lang' | 'name' | 'uni' | 'grade' | 'combo' | 'score' | 'consent' | 'done';
 
 interface Msg {
   id: number;
@@ -85,8 +88,16 @@ export default function Onboarding() {
     setInput('');
   };
 
+  // Screenshot mode only: jump straight to the AI-consent step.
+  const { step: jump } = useLocalSearchParams<{ step?: string }>();
+
   // The orb pops in first, then starts talking.
   useEffect(() => {
+    if (SCREENSHOT_MODE && jump === 'consent') {
+      answers.current.name = 'Alex';
+      say(translate(lang, 'obConsentIntro'), 'consent', 800);
+      return;
+    }
     say(translate(lang, 'obHello'), 'lang', 1100);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -184,12 +195,27 @@ export default function Onboarding() {
     const snapped = Math.round(value / scale.step) * scale.step;
     answers.current.score = snapped;
     reply(exam.current === 'unt' ? String(Math.round(snapped)) : formatExamScore(exam.current as IntlExam, snapped));
-    finish();
+    askConsent();
   };
 
   const skipScore = () => {
     answers.current.score = undefined;
     reply(t('obNotYet'));
+    askConsent();
+  };
+
+  /**
+   * App Review 5.1.1(i)/5.1.2(i): before any personal data goes to the third-party AI, say what is
+   * sent, to whom (Google LLC, Gemini API) and why, and ask. The answer is stored as aiConsent.
+   */
+  const askConsent = () => {
+    if (!isAIConfigured) return finish();
+    say(t('obConsentIntro'), 'consent');
+  };
+
+  const answerConsent = (allowed: boolean) => {
+    useUserStore.getState().setAIConsent(allowed);
+    reply(allowed ? t('obConsentAllowed') : t('obConsentDeclined'));
     finish();
   };
 
@@ -330,6 +356,37 @@ export default function Onboarding() {
           </View>
         )}
 
+        {step === 'consent' && (
+          <Animated.View entering={FadeInUp.duration(300)} style={styles.consent}>
+            {(
+              [
+                ['obConsentWhat', 'obConsentWhatText', 'chatbubbles-outline'],
+                ['obConsentWho', 'obConsentWhoText', 'business-outline'],
+                ['obConsentWhy', 'obConsentWhyText', 'shield-checkmark-outline'],
+              ] as const
+            ).map(([title, text, icon]) => (
+              <View key={title} style={styles.consentRow}>
+                <Ionicons name={icon} size={18} color={colors.cyan} style={styles.consentIcon} />
+                <View style={styles.flex}>
+                  <Text style={styles.consentTitle}>{t(title)}</Text>
+                  <Text style={styles.consentText}>{t(text)}</Text>
+                </View>
+              </View>
+            ))}
+            <Text style={styles.consentAsk}>{t('obConsentAsk')}</Text>
+            <Text style={styles.consentNote}>{t('obConsentChange')}</Text>
+            {!!PRIVACY_POLICY_URL && (
+              <Pressable onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)} accessibilityRole="link" hitSlop={6}>
+                <Text style={styles.consentLink}>{t('privacyPolicy')}</Text>
+              </Pressable>
+            )}
+            <PrimaryButton label={t('obConsentAllow')} onPress={() => answerConsent(true)} />
+            <Pressable onPress={() => answerConsent(false)} style={styles.consentLater} accessibilityRole="button">
+              <Text style={styles.consentLaterText}>{t('obConsentLater')}</Text>
+            </Pressable>
+          </Animated.View>
+        )}
+
         {step === 'done' && (
           <Animated.View entering={FadeInUp.duration(300)}>
             <PrimaryButton label={t('obStart')} onPress={start} />
@@ -378,6 +435,23 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.border,
   },
+  consent: {
+    gap: 10,
+    padding: 14,
+    borderRadius: radius.md,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  consentRow: { flexDirection: 'row', gap: 10 },
+  consentIcon: { marginTop: 2 },
+  consentTitle: { color: colors.text, fontSize: 14, fontWeight: '800' },
+  consentText: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 1 },
+  consentAsk: { color: colors.text, fontSize: 14, lineHeight: 20, fontWeight: '600', marginTop: 2 },
+  consentNote: { color: colors.faint, fontSize: 12, lineHeight: 16 },
+  consentLink: { color: colors.cyan, fontSize: 13, fontWeight: '600', textDecorationLine: 'underline' },
+  consentLater: { alignSelf: 'center', paddingVertical: 6 },
+  consentLaterText: { color: colors.muted, fontSize: 15, fontWeight: '700' },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.cyan, alignItems: 'center', justifyContent: 'center' },
   sendDisabled: { opacity: 0.4 },
 });

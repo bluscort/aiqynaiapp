@@ -13,6 +13,7 @@ import {
   FREE_DAILY_QUESTIONS,
   TERMS_OF_USE_URL,
   buyPremium,
+  lastStoreError,
   loadPremiumProduct,
   manageSubscription,
   restorePremium,
@@ -42,14 +43,16 @@ export default function Paywall() {
   const buy = async () => {
     setBusy('buy');
     setMessage(null);
+    // The price may not have loaded (slow network, store hiccup): try again right before buying.
+    if (!product || product === 'loading') setProduct(await loadPremiumProduct());
     const outcome = await buyPremium();
     setBusy(null);
     if (outcome === 'purchased') {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.back();
     } else if (outcome === 'pending') setMessage(t('premiumPending'));
-    else if (outcome === 'failed') setMessage(t('premiumFailed'));
-    else if (outcome === 'unavailable') setMessage(t('premiumUnavailable'));
+    else if (outcome === 'failed') setMessage(`${t('premiumFailed')}${lastStoreError ? ` (${lastStoreError})` : ''}`);
+    else if (outcome === 'unavailable') setMessage(`${t('premiumUnavailable')}${lastStoreError ? ` (${lastStoreError})` : ''}`);
   };
 
   const restore = async () => {
@@ -102,12 +105,12 @@ export default function Paywall() {
                 <Text style={styles.price}>{t('premiumPerMonth', { price: product.price })}</Text>
               </>
             ) : (
-              <Text style={styles.muted}>{t('premiumUnavailable')}</Text>
+              <Text style={styles.muted}>{t('premiumRetryHint')}</Text>
             )}
             <PrimaryButton
               label={busy === 'buy' ? '…' : t('premiumSubscribe')}
               onPress={() => void buy()}
-              disabled={!product || product === 'loading' || busy !== null}
+              disabled={busy !== null}
             />
           </View>
         )}

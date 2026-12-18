@@ -115,10 +115,32 @@ export async function loadPremiumProduct(): Promise<PremiumProduct | null> {
 
 export type PurchaseOutcome = 'purchased' | 'cancelled' | 'pending' | 'failed' | 'unavailable';
 
+/** Last store error code, shown small on the paywall so a failed purchase can be diagnosed. */
+export let lastStoreError = '';
+
 /** Opens Apple's purchase sheet and resolves once StoreKit reports the result. */
 export async function buyPremium(): Promise<PurchaseOutcome> {
   const m = getIap();
-  if (!m || !(await connect())) return 'unavailable';
+  lastStoreError = '';
+  if (!m) {
+    lastStoreError = 'no-storekit';
+    return 'unavailable';
+  }
+  if (!(await connect())) {
+    lastStoreError = 'init-connection';
+    return 'unavailable';
+  }
+  // StoreKit 2 can only buy a product it has loaded in this session.
+  try {
+    const products = await m.fetchProducts({ skus: [PREMIUM_PRODUCT_ID], type: 'subs' });
+    if (!(products ?? []).some((p) => p.id === PREMIUM_PRODUCT_ID)) {
+      lastStoreError = 'product-not-found';
+      return 'unavailable';
+    }
+  } catch (e) {
+    lastStoreError = String((e as { code?: string })?.code ?? 'fetch-products');
+    return 'unavailable';
+  }
   return new Promise<PurchaseOutcome>((resolve) => {
     let done = false;
     const finish = (o: PurchaseOutcome) => {
@@ -133,11 +155,13 @@ export async function buyPremium(): Promise<PurchaseOutcome> {
     });
     const err = m.purchaseErrorListener((e) => {
       const code = String((e as { code?: string }).code ?? '').toLowerCase();
+      if (!code.includes('cancel')) lastStoreError = code || 'purchase-error';
       finish(code.includes('cancel') ? 'cancelled' : 'failed');
     });
     m.requestPurchase({ request: { apple: { sku: PREMIUM_PRODUCT_ID }, google: { skus: [PREMIUM_PRODUCT_ID] } }, type: 'subs' }).catch(
       (e: unknown) => {
         const code = String((e as { code?: string })?.code ?? '').toLowerCase();
+        if (!code.includes('cancel')) lastStoreError = code || 'request-purchase';
         finish(code.includes('cancel') ? 'cancelled' : 'failed');
       },
     );

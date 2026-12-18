@@ -125,8 +125,20 @@ interface UserState extends PersistedState {
   }) => void;
 }
 
+/** First-launch language follows the device: Russian, Kazakh, otherwise English (App Review uses English devices). */
+function deviceLanguage(): Lang {
+  try {
+    const locale = Intl.DateTimeFormat().resolvedOptions().locale.toLowerCase();
+    if (locale.startsWith('ru')) return 'ru';
+    if (locale.startsWith('kk')) return 'kk';
+  } catch {
+    // Intl unavailable — fall through.
+  }
+  return 'en';
+}
+
 const initialState: PersistedState = {
-  language: 'ru',
+  language: deviceLanguage(),
   name: 'Абитуриент',
   grade: 11,
   targetUniId: 'satbayev',
