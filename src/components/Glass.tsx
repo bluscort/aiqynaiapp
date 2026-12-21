@@ -1,70 +1,76 @@
 import { Ionicons } from '@expo/vector-icons';
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
-import type React from 'react';
-import type { ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors } from '@/theme';
+import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
+import type { ComponentProps } from 'react';
+import {
+  Platform, Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewProps, type ViewStyle,
+} from 'react-native';
+import { useColors } from '@/theme';
 
-/**
- * Floating chrome (top bar pills, tab bar, message field, round buttons) in Apple's Liquid Glass
- * on iOS 26+, via the system UIGlassEffect. Everywhere else it falls back to the app's original
- * look — a white surface with a light outline — so the design stays the same on older devices.
- */
+export const LIQUID_GLASS = Platform.OS === 'ios' && isGlassEffectAPIAvailable() && isLiquidGlassAvailable();
+type Tone = 'plain' | 'primary' | 'selected' | 'danger';
 
-export const LIQUID_GLASS = Platform.OS === 'ios' && isLiquidGlassAvailable();
+type GlassProps = ViewProps & { tone?: Tone; interactive?: boolean };
 
-export function Glass({
-  children,
-  style,
-  interactive = false,
-  fallbackStyle,
-}: {
-  children?: ReactNode;
-  /** Shape and layout (size, radius, padding, flex…). */
-  style?: StyleProp<ViewStyle>;
-  /** Buttons: the glass reacts to touches (iOS 26 shimmer / press). */
-  interactive?: boolean;
-  /** Extra styling only for the non-glass fallback (e.g. the chunky bottom outline). */
-  fallbackStyle?: StyleProp<ViewStyle>;
-}) {
+/** Glass is a separate layer so labels, hit targets and spring animations keep the same layout on every platform. */
+function Pane({ radius, tone = 'plain', interactive = false }: { radius: ViewStyle['borderRadius']; tone?: Tone; interactive?: boolean }) {
+  const c = useColors();
+  const tint = tone === 'primary' ? c.primary : tone === 'danger' ? '#AA4556' : tone === 'selected' ? c.tint : undefined;
+  const shape = { borderRadius: radius ?? 18 };
   if (LIQUID_GLASS) {
     return (
-      <GlassView glassEffectStyle="regular" isInteractive={interactive} colorScheme="light" style={[styles.glass, style]}>
-        {children}
-      </GlassView>
+      <GlassView
+        pointerEvents="none" glassEffectStyle="regular" isInteractive={interactive}
+        colorScheme={c.dark ? 'dark' : 'light'} tintColor={tint} style={[StyleSheet.absoluteFill, shape]}
+      />
     );
   }
-  return <View style={[styles.fallback, style, fallbackStyle]}>{children}</View>;
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, shape, {
+      backgroundColor: tone === 'selected' ? c.surface2 : tint ?? c.glass,
+      borderColor: c.borderStrong, borderWidth: 1, borderTopColor: c.glint,
+      boxShadow: [{ offsetX: 0, offsetY: 4, blurRadius: 14, color: '#061D3712' },
+        { inset: true, offsetX: 0, offsetY: 1, blurRadius: 3, color: c.glint }],
+    }]} />
+  );
 }
 
-const styles = StyleSheet.create({
-  glass: { overflow: 'hidden' },
-  fallback: {
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.border,
-  },
-});
-
-/** Round glass button with an icon — the ✕ in the chat, profile, search and paywall. */
-export function GlassIconButton({
-  icon,
-  onPress,
-  label,
-  size = 36,
-  style,
-}: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-  onPress: () => void;
-  label: string;
-  size?: number;
-  style?: StyleProp<ViewStyle>;
-}) {
+export function Glass({ children, style, interactive, tone, ...rest }: GlassProps) {
   return (
-    <Pressable onPress={onPress} hitSlop={10} style={style} accessibilityRole="button" accessibilityLabel={label}>
-      <Glass interactive style={{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center' }}>
-        <Ionicons name={icon} size={Math.round(size * 0.56)} color={colors.text} />
-      </Glass>
+    <View {...rest} style={style}>
+      <Pane radius={StyleSheet.flatten(style)?.borderRadius} interactive={interactive} tone={tone} />
+      {children}
+    </View>
+  );
+}
+
+export function GlassPressable({ children, style, tone, ...props }: PressableProps & { tone?: Tone }) {
+  return (
+    <Pressable
+      accessibilityRole="button" {...props}
+      style={(state) => [typeof style === 'function' ? style(state) : style, state.pressed && styles.pressed]}
+    >
+      {(state) => (
+        <>
+          <Pane radius={StyleSheet.flatten(typeof style === 'function' ? style(state) : style)?.borderRadius} interactive tone={tone} />
+          {typeof children === 'function' ? children(state) : children}
+        </>
+      )}
     </Pressable>
   );
 }
+
+export function GlassIconButton({ icon, onPress, label, size = 36, style }: {
+  icon: ComponentProps<typeof Ionicons>['name']; onPress: () => void; label: string; size?: number; style?: StyleProp<ViewStyle>;
+}) {
+  const c = useColors();
+  return (
+    <GlassPressable onPress={onPress} hitSlop={8} style={[styles.icon, { width:size, height:size, borderRadius:size/2 }, style]} accessibilityLabel={label}>
+      <Ionicons name={icon} size={Math.round(size * 0.56)} color={c.text} />
+    </GlassPressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  icon: { alignItems: 'center', justifyContent: 'center' },
+  pressed: { transform: [{ scale: 0.974 }], opacity: 0.84 },
+});

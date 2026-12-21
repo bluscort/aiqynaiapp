@@ -1,10 +1,18 @@
 import { useRef } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
 import { KeyboardChatScrollView, type KeyboardChatScrollViewRef } from 'react-native-keyboard-controller';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useT } from '@/i18n';
 import { isAIConfigured } from '@/lib/ai';
-import { colors, radius } from '@/theme';
+import { radius, themed, useColors } from '@/theme';
 import { RichText } from './RichText';
 
 export interface ChatMessage {
@@ -36,6 +44,8 @@ export function ChatThread({
   onSuggestion: (text: string) => void;
 }) {
   const t = useT();
+  const c = useColors();
+  const styles = useStyles();
   const scrollRef = useRef<KeyboardChatScrollViewRef>(null);
   const atEnd = useRef(true);
   const lastCount = useRef(messages.length);
@@ -77,7 +87,11 @@ export function ChatThread({
           {!isAIConfigured && <Text style={styles.demo}>{t('demoMode')}</Text>}
           <View style={styles.suggestions}>
             {(['sugg1', 'sugg2', 'sugg3', 'sugg4'] as const).map((key) => (
-              <Pressable key={key} onPress={() => onSuggestion(t(key))} style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
+              <Pressable
+                key={key}
+                onPress={() => onSuggestion(t(key))}
+                style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}
+              >
                 <Text style={styles.suggestionText}>{t(key)}</Text>
               </Pressable>
             ))}
@@ -100,7 +114,7 @@ export function ChatThread({
               ]}
             >
               {!mine && m.pending && m.text.length === 0 ? (
-                <ActivityIndicator size="small" color={colors.muted} style={styles.typing} />
+                <ActivityIndicator size="small" color={c.muted} style={styles.typing} />
               ) : mine ? (
                 <Text style={styles.mineText} selectable>
                   {m.text}
@@ -116,15 +130,13 @@ export function ChatThread({
   );
 }
 
-const BUBBLE_GRAY = '#E9E9EB';
-
-const styles = StyleSheet.create({
+const useStyles = themed((c) => StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: 12, paddingBottom: 10 },
   intro: { alignItems: 'center', paddingTop: 8, gap: 10, paddingHorizontal: 4 },
-  introText: { color: colors.muted, fontSize: 15, lineHeight: 21, textAlign: 'center', maxWidth: 320 },
+  introText: { color: c.text, fontWeight: '700', fontSize: 15, lineHeight: 21, textAlign: 'center', maxWidth: 320 },
   demo: {
-    color: colors.amber,
+    color: c.muted,
     fontSize: 11,
     fontWeight: '700',
     letterSpacing: 0.6,
@@ -135,19 +147,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: c.surface,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
+    borderColor: c.borderStrong,
   },
   pressed: { opacity: 0.6 },
-  suggestionText: { color: colors.text, fontSize: 15 },
-  bubble: { maxWidth: '80%', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 19 },
+  suggestionText: { color: c.text, fontWeight: '600', fontSize: 15 },
+  bubble: {
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
+    maxWidth: '80%',
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 19,
+  },
   spaced: { marginTop: 10 },
   grouped: { marginTop: 3 },
-  mine: { alignSelf: 'flex-end', backgroundColor: colors.cyan, borderBottomRightRadius: 6 },
-  theirs: { alignSelf: 'flex-start', backgroundColor: BUBBLE_GRAY, borderBottomLeftRadius: 6, maxWidth: '86%' },
-  error: { backgroundColor: '#FDECEC' },
+  mine: { alignSelf: 'flex-end', backgroundColor: c.primary, borderColor: c.primary, borderBottomRightRadius: 6 },
+  theirs: {
+    alignSelf: 'flex-start',
+    backgroundColor: c.surface,
+    borderColor: c.borderStrong,
+    borderBottomLeftRadius: 6,
+    maxWidth: '86%',
+  },
+  error: { backgroundColor: c.wrong.bg },
   typing: { paddingVertical: 2, paddingHorizontal: 6 },
-  mineText: { color: '#FFFFFF', fontSize: 16, lineHeight: 21 },
-  theirsText: { color: colors.text, fontSize: 16, lineHeight: 22 },
-});
+  mineText: { color: c.primaryText, fontSize: 16, lineHeight: 21 },
+  theirsText: { color: c.text, fontSize: 16, lineHeight: 22 },
+}));

@@ -3,11 +3,11 @@
     "name": "AiqynAI",
     "slug": "aiqynai",
     "scheme": "aiqynai",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "backgroundColor": "#FAF9F6",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#EAF2FC",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "kz.aiqyn.app",
@@ -64,7 +64,11 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#FAF9F6"
+          "backgroundColor": "#EAF2FC",
+          "dark": {
+            "backgroundColor": "#101D31",
+            "image": "./assets/splash-icon.png"
+          }
         }
       ],
       "expo-iap",

@@ -1,21 +1,34 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { interpolate, interpolateColor, useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Glass, LIQUID_GLASS } from '@/components/Glass';
-import { colors } from '@/theme';
+import { Ionicons } from '@expo/vector-icons';
+import { themed, useColors } from '@/theme';
 
-function Tab({ index, progress, label, onPress }: { index: number; progress: SharedValue<number>; label: string; onPress: () => void }) {
+function Tab({
+  index,
+  progress,
+  label,
+  onPress,
+}: {
+  index: number;
+  progress: SharedValue<number>;
+  label: string;
+  onPress: () => void;
+}) {
+  const c = useColors();
+  const styles = useStyles();
   const bgStyle = useAnimatedStyle(() => {
     const d = Math.min(1, Math.abs(progress.value - index));
     return { opacity: interpolate(d, [0, 1], [1, 0]) };
   });
   const textStyle = useAnimatedStyle(() => {
     const d = Math.min(1, Math.abs(progress.value - index));
-    return { color: interpolateColor(d, [0, 1], [colors.text, colors.muted]) };
+    return { color: interpolateColor(d, [0, 1], [c.text, c.muted]) };
   });
   return (
     <Pressable onPress={onPress} style={styles.tab} accessibilityRole="tab" accessibilityLabel={label}>
       <Animated.View style={[styles.tabActiveBg, bgStyle]} />
+      <Ionicons name={(['chatbubbles', 'school', 'trophy'] as const)[index]} size={17} color={c.borderStrong} />
       <Animated.Text numberOfLines={1} style={[styles.tabText, textStyle]}>
         {label}
       </Animated.Text>
@@ -23,41 +36,55 @@ function Tab({ index, progress, label, onPress }: { index: number; progress: Sha
   );
 }
 
-/** Flat bottom tab bar: white pill, light borders, charcoal active label; follows the finger while swiping. */
 export function PagerIndicator({
+  ground,
   progress,
   labels,
   onSelect,
 }: {
+  ground?: string;
   progress: SharedValue<number>;
   labels: string[];
   onSelect: (index: number) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const c = useColors();
+  const styles = useStyles();
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-      <Glass style={styles.bar} fallbackStyle={styles.barFallback}>
+    <View style={[styles.wrap, { backgroundColor: ground ?? c.bg, paddingBottom: Math.max(insets.bottom, 10) }]}>
+      <View style={styles.bar}>
         {labels.map((label, i) => (
           <Tab key={label} index={i} progress={progress} label={label} onPress={() => onSelect(i)} />
         ))}
-      </Glass>
+      </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((c) => StyleSheet.create({
   wrap: { alignItems: 'center', paddingTop: 6, paddingHorizontal: 16 },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     alignSelf: 'stretch',
     padding: 4,
+    backgroundColor: c.surface,
+    borderWidth: 2,
+    borderBottomWidth: 4,
+    borderColor: c.borderStrong,
     gap: 4,
     borderRadius: 999,
   },
-  barFallback: { borderBottomWidth: 4, borderBottomColor: colors.borderStrong },
-  tab: { flex: 1, height: 38, borderRadius: 999, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  // On glass the selected tab is a soft milky lens; on the solid bar it is the old light-grey pill.
+  tab: {
+    flex: 1,
+    flexDirection: 'row',
+    gap: 5,
+    height: 38,
+    borderRadius: 999,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
   tabActiveBg: {
     position: 'absolute',
     top: 0,
@@ -65,7 +92,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     borderRadius: 999,
-    backgroundColor: LIQUID_GLASS ? 'rgba(255,255,255,0.55)' : colors.surface2,
+    backgroundColor: c.tint,
   },
-  tabText: { fontSize: 13, fontWeight: '800' },
-});
+  tabText: { flexShrink: 1, fontSize: 13, fontWeight: '800' },
+}));

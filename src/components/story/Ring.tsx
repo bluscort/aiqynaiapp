@@ -1,0 +1,144 @@
+import { memo, useEffect } from 'react';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  cancelAnimation,
+  Easing,
+  interpolate,
+  useAnimatedStyle,
+  useDerivedValue,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
+import Svg, { Ellipse, Path } from 'react-native-svg';
+import type { Fighter } from '@/lib/duel';
+import { Izyumchik } from '../izyumchik';
+import { journeyFromXp } from '@/lib/progression';
+import { useUserStore } from '@/store/userStore';
+import { themed } from '@/theme';
+import { Landscape } from './Landscape';
+
+function Corner({
+  side,
+  winner,
+  time,
+  size,
+  gap,
+}: {
+  side: Fighter;
+  winner: Fighter | null;
+  time: SharedValue<number>;
+  size: number;
+  gap: number;
+}) {
+  const direction = side === 'user' ? 1 : -1;
+  const attack = side === winner;
+  const punch = useDerivedValue(() => {
+    if (!winner) return 0;
+    return attack
+      ? interpolate(time.value, [0, 0.13, 0.25, 0.33, 0.61, 1], [0, -0.16, 1, 0.96, 0, 0])
+      : interpolate(time.value, [0, 0.25, 0.34, 0.56, 0.66, 0.83, 1], [0, 0, -1, -0.26, -0.41, 0.08, 0]);
+  });
+  const move = useAnimatedStyle(() => {
+    const hit = punch.value;
+    const distance = attack ? gap - size * 0.53 : size * 0.21;
+    return {
+      zIndex: attack ? 2 : 1,
+      transform: [
+        { translateX: direction * (hit * distance - gap / 2) },
+        { translateY: -Math.abs(hit) * size * (attack ? 0.07 : 0.17) },
+        { rotate: `${direction * hit * (attack ? 9 : 32)}deg` },
+        { scaleX: direction },
+      ],
+    };
+  });
+  const styles = useStyles();
+  return (
+    <Animated.View style={[styles.corner, move]}>
+      <Izyumchik mood="happy" fighter={side} size={size} strike={punch} />
+    </Animated.View>
+  );
+}
+
+export const Ring = memo(function Ring({ winner = null, lobby = false }: { winner?: Fighter | null; lobby?: boolean }) {
+  const { width, height } = useWindowDimensions();
+  const styles = useStyles();
+  const journey = journeyFromXp(useUserStore((s) => s.xp));
+  const arenaHeight = Math.min(width * 0.61, Math.max(138, height * (lobby ? 0.29 : 0.25)));
+  const size = Math.min(width * 0.4, arenaHeight * 0.75);
+  const gap = width * 0.42;
+  const still = useReducedMotion();
+  const time = useSharedValue(0);
+  const direction = winner === 'user' ? 1 : -1;
+  useEffect(() => {
+    time.value = 0;
+    if (winner && !still) time.value = withTiming(1, { duration: 1070, easing: Easing.linear });
+    return () => cancelAnimation(time);
+  }, [time, winner, still]);
+  const burst = useAnimatedStyle(() => ({
+    opacity: interpolate(time.value, [0, 0.23, 0.26, 0.42, 0.61, 1], [0, 0, 1, 1, 0, 0]),
+    transform: [
+      { translateX: direction * (gap / 2 - size * 0.14) },
+      { scale: interpolate(time.value, [0, 0.24, 0.33, 0.59, 1], [0, 0.1, 1.25, 0.72, 0.72]) },
+      { rotate: `${time.value * 85}deg` },
+    ],
+  }));
+  const reward = useAnimatedStyle(() => ({
+    opacity: still ? 1 : interpolate(time.value, [0, 0.25, 0.32, 0.82, 1], [0, 0, 1, 1, 0]),
+    transform: [{ translateY: still ? 0 : (0.5 - time.value) * 48 }, { translateX: -direction * gap * 0.48 }],
+  }));
+
+  return (
+    <View style={[styles.scene, { height: arenaHeight }]} pointerEvents="none">
+      <Landscape id={journey.current.id} stage={journey.stage} arena />
+      <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 400 210" preserveAspectRatio="none">
+        <Ellipse cx="200" cy="181" rx="170" ry="23" fill="#C8874A" stroke="#855932" strokeWidth="2" />
+        <Ellipse cx="200" cy="175" rx="170" ry="23" fill="#FFEBB7" stroke="#855932" strokeWidth="2" />
+        <Ellipse cx="200" cy="175" rx="160" ry="18" fill="none" stroke="#D6A45F" strokeWidth="2" strokeDasharray="9 5" />
+        <Path d="M200 159 V193" stroke="#C58B4F" strokeWidth="2.5" strokeDasharray="4 4" />
+        {[116, 284].map((cx) => (
+          <Ellipse key={cx} cx={cx} cy="177" rx="39" ry="6" fill="#DDB275" />
+        ))}
+      </Svg>
+      <Corner side="user" winner={winner} time={time} size={size} gap={gap} />
+      <Corner side="bot" winner={winner} time={time} size={size} gap={gap} />
+      {winner && (
+        <>
+          <Animated.View style={[styles.burst, burst]}>
+            <Svg width={72} height={72} viewBox="0 0 72 72">
+              <Path
+                d="M34 2L41 20 60 9 53 27 71 35 52 41 63 60 42 53 35 70 27 51 7 62 18 41 1 32 21 26 11 9 30 20Z"
+                fill="#FFCE49"
+                stroke="#783A25"
+                strokeWidth="2.5"
+              />
+              <Path d="M36 18L42 31 54 37 40 42 34 54 29 40 18 34 31 30Z" fill="white" />
+            </Svg>
+          </Animated.View>
+          <Animated.View style={[styles.reward, reward]}>
+            <Text style={styles.point}>+1</Text>
+          </Animated.View>
+        </>
+      )}
+    </View>
+  );
+});
+
+const useStyles = themed((c) => StyleSheet.create({
+  scene: { alignItems: 'center', overflow: 'hidden', borderTopWidth: 2, borderColor: c.borderStrong },
+  corner: { position: 'absolute', bottom: '11%' },
+  burst: { position: 'absolute', top: '27%', zIndex: 3 },
+  reward: {
+    position: 'absolute',
+    top: '13%',
+    zIndex: 4,
+    backgroundColor: c.tint,
+    borderRadius: 20,
+    borderColor: c.text,
+    borderWidth: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 2,
+  },
+  point: { color: c.text, fontSize: 22, fontWeight: '900' },
+}));

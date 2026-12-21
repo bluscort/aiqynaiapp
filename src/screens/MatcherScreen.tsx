@@ -1,9 +1,10 @@
+import { GlassPressable } from '@/components/Glass';
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { IntlMatcher } from '@/components/IntlMatcher';
 import { Card, Chip, Label, PrimaryButton, Segmented } from '@/components/ui';
@@ -14,7 +15,7 @@ import { EXAM_LABEL, EXAMS, recommendedExam, type ExamId } from '@/lib/intlMatch
 import { SCREENSHOT_MODE, onScreenshotCommand } from '@/lib/screenshotMode';
 import { buildPlan, formatPlan, pct, type MatchPlan, type ScoredProgram, type Tier } from '@/lib/matcher';
 import { useUserStore } from '@/store/userStore';
-import { colors, radius, tierColors } from '@/theme';
+import { themed, useColors, radius } from '@/theme';
 
 const MAX_SCORE = 140;
 const TIERS: { tier: Tier; label: StringKey; icon: keyof typeof Ionicons.glyphMap }[] = [
@@ -24,6 +25,8 @@ const TIERS: { tier: Tier; label: StringKey; icon: keyof typeof Ionicons.glyphMa
 ];
 
 function ProgramRow({ item }: { item: ScoredProgram }) {
+  const colors = useColors();
+  const styles = useStyles();
   const lang = useLang();
   const t = useT();
   return (
@@ -40,12 +43,14 @@ function ProgramRow({ item }: { item: ScoredProgram }) {
         </Text>
         {item.program.note && <Text style={styles.note}>{item.program.note[lang]}</Text>}
       </View>
-      <Text style={[styles.prob, { color: tierColors[item.tier] }]}>{pct(item.probability)}</Text>
+      <Text style={[styles.prob, { color: colors.tiers[item.tier] }]}>{pct(item.probability)}</Text>
     </View>
   );
 }
 
 export function MatcherScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const t = useT();
   const lang = useLang();
   const input = useUserStore((s) => s.matcher);
@@ -112,9 +117,9 @@ export function MatcherScreen() {
         ) : (
           <View style={styles.examHintRow}>
             <Text style={styles.examHint}>{t('matcherManualHint')} · </Text>
-            <Pressable onPress={() => setMatcher({ exam: null })} hitSlop={8} accessibilityRole="button">
+            <GlassPressable onPress={() => setMatcher({ exam: null })} hitSlop={8} accessibilityRole="button">
               <Text style={[styles.examHint, styles.examReset]}>{t('matcherResetAuto')}</Text>
-            </Pressable>
+            </GlassPressable>
           </View>
         )}
       </View>
@@ -126,16 +131,16 @@ export function MatcherScreen() {
           <Card style={styles.gap}>
             <Label>{t('untScore')}</Label>
             <View style={styles.scoreRow}>
-              <Pressable onPress={() => setScore(input.score - 1)} style={styles.stepBtn} hitSlop={6}>
+              <GlassPressable onPress={() => setScore(input.score - 1)} style={styles.stepBtn} hitSlop={6}>
                 <Ionicons name="remove" size={20} color={colors.text} />
-              </Pressable>
+              </GlassPressable>
               <Text style={styles.score}>
                 {input.score}
                 <Text style={styles.scoreMax}> / {MAX_SCORE}</Text>
               </Text>
-              <Pressable onPress={() => setScore(input.score + 1)} style={styles.stepBtn} hitSlop={6}>
+              <GlassPressable onPress={() => setScore(input.score + 1)} style={styles.stepBtn} hitSlop={6}>
                 <Ionicons name="add" size={20} color={colors.text} />
-              </Pressable>
+              </GlassPressable>
             </View>
             <Slider
               minimumValue={0}
@@ -143,9 +148,9 @@ export function MatcherScreen() {
               step={1}
               value={input.score}
               onValueChange={setScore}
-              minimumTrackTintColor={colors.lime}
+              minimumTrackTintColor={colors.accent}
               maximumTrackTintColor={colors.border}
-              thumbTintColor={colors.lime}
+              thumbTintColor={colors.accent}
             />
 
             <View style={styles.divider} />
@@ -159,11 +164,11 @@ export function MatcherScreen() {
             <View style={styles.divider} />
             <View style={styles.toggleRow}>
               <Text style={styles.toggleLabel}>{t('ruralQuota')}</Text>
-              <Switch value={input.rural} onValueChange={(rural) => setMatcher({ rural })} trackColor={{ true: colors.lime, false: colors.borderStrong }} thumbColor="#fff" />
+              <Switch value={input.rural} onValueChange={(rural) => setMatcher({ rural })} trackColor={{ true: colors.accent, false: colors.borderStrong }} thumbColor="#fff" />
             </View>
             <View style={styles.toggleRow}>
               <Text style={styles.toggleLabel}>{t('socialQuota')}</Text>
-              <Switch value={input.social} onValueChange={(social) => setMatcher({ social })} trackColor={{ true: colors.lime, false: colors.borderStrong }} thumbColor="#fff" />
+              <Switch value={input.social} onValueChange={(social) => setMatcher({ social })} trackColor={{ true: colors.accent, false: colors.borderStrong }} thumbColor="#fff" />
             </View>
           </Card>
 
@@ -181,10 +186,10 @@ export function MatcherScreen() {
                 TIERS.map(({ tier, label, icon }) => {
                   const items = plan[tier];
                   return (
-                    <Card key={tier} style={[styles.tierCard, { borderColor: tierColors[tier], borderBottomColor: tierColors[tier] }]}>
+                    <Card key={tier} style={[styles.tierCard, { borderColor: colors.tiers[tier] }]}>
                       <View style={styles.tierHeader}>
-                        <Ionicons name={icon} size={18} color={tierColors[tier]} />
-                        <Text style={[styles.tierTitle, { color: tierColors[tier] }]}>{t(label)}</Text>
+                        <Ionicons name={icon} size={18} color={colors.tiers[tier]} />
+                        <Text style={[styles.tierTitle, { color: colors.tiers[tier] }]}>{t(label)}</Text>
                       </View>
                       {items.length === 0 ? (
                         <Text style={styles.empty}>{t('tierEmpty')}</Text>
@@ -201,8 +206,8 @@ export function MatcherScreen() {
                   {plan.choices.map((c, i) => (
                     <View key={c.program.id} style={styles.choiceRow}>
                       <Text style={styles.choiceIndex}>{i + 1}</Text>
-                      <View style={[styles.tierBadge, { backgroundColor: `${tierColors[c.tier]}26` }]}>
-                        <Text style={[styles.tierBadgeText, { color: tierColors[c.tier] }]}>{c.tier.toUpperCase()}</Text>
+                      <View style={[styles.tierBadge, { backgroundColor: `${colors.tiers[c.tier]}26` }]}>
+                        <Text style={[styles.tierBadgeText, { color: colors.tiers[c.tier] }]}>{c.tier.toUpperCase()}</Text>
                       </View>
                       <Text style={styles.choiceText} numberOfLines={2}>
                         {c.university.short[lang]} — {c.program.gop} {c.program.name[lang]}
@@ -227,7 +232,7 @@ export function MatcherScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(colors => StyleSheet.create({
   flex: { flex: 1 },
   content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32 },
   title: { color: colors.text, fontSize: 26, fontWeight: '800' },
@@ -235,13 +240,12 @@ const styles = StyleSheet.create({
   gap: { marginTop: 16 },
   examHintRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
   examHint: { color: colors.muted, fontSize: 12, marginTop: 8, paddingHorizontal: 4 },
-  examReset: { color: colors.cyan, fontWeight: '700', paddingHorizontal: 0 },
+  examReset: { color: colors.accent, fontWeight: '700', paddingHorizontal: 0 },
   scoreRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
   stepBtn: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: colors.surface2,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -255,7 +259,7 @@ const styles = StyleSheet.create({
   warning: {
     padding: 14,
     borderRadius: radius.md,
-    backgroundColor: '#FEF2F2',
+    backgroundColor: colors.wrong.bg,
     borderWidth: 2,
     borderColor: colors.red,
   },
@@ -268,7 +272,7 @@ const styles = StyleSheet.create({
   programUni: { color: colors.text, fontSize: 15, fontWeight: '700' },
   programName: { color: colors.muted, fontSize: 13, marginTop: 1 },
   programMeta: { color: colors.faint, fontSize: 12, marginTop: 2 },
-  note: { color: colors.amber, fontSize: 11, marginTop: 3 },
+  note: { color: colors.accent, fontSize: 11, marginTop: 3 },
   prob: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
   finalCard: { gap: 10 },
   choiceRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -277,7 +281,7 @@ const styles = StyleSheet.create({
   tierBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
   choiceText: { color: colors.text, fontSize: 13, flex: 1 },
   choiceProb: { color: colors.muted, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  warnInline: { color: colors.amber, fontSize: 12, lineHeight: 17 },
+  warnInline: { color: colors.accent, fontSize: 12, lineHeight: 17 },
   exportRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
   disclaimer: { color: colors.faint, fontSize: 11, lineHeight: 16, textAlign: 'center', paddingHorizontal: 8 },
-});
+}));

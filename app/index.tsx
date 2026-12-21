@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { journeyFromXp } from '@/lib/progression';
 import { HUD } from '@/components/HUD';
 import { PagerIndicator } from '@/components/PagerIndicator';
 import { useT } from '@/i18n';
@@ -12,19 +13,30 @@ import { HomeScreen } from '@/screens/HomeScreen';
 import { SCREENSHOT_MODE, emitScreenshotCommand } from '@/lib/screenshotMode';
 import { MatcherScreen } from '@/screens/MatcherScreen';
 import { useUserStore } from '@/store/userStore';
-import { colors } from '@/theme';
+import { useColors } from '@/theme';
 
 /** Gesture-first shell: HUD on top, three swipeable pages, translucent indicator at the bottom. */
 export default function Main() {
+  const colors = useColors();
   const t = useT();
   const insets = useSafeAreaInsets();
   const pagerRef = useRef<PagerView>(null);
   const progress = useSharedValue(0);
   const [homeLocked, setHomeLocked] = useState(false);
+  const [page, setPage] = useState(0);
+  const [chatOpen, setChatOpen] = useState(false);
   const [battleActive, setBattleActive] = useState(false);
-  const locked = homeLocked || battleActive;
+  const journey = journeyFromXp(useUserStore((s) => s.xp));
+  const locked = (page === 0 && homeLocked) || battleActive;
 
-  const onHomeLockChange = useCallback((locked: boolean) => setHomeLocked(locked), []);
+  const onHomeLockChange = useCallback((locked: boolean, chat: boolean) => {
+    setHomeLocked(locked);
+    setChatOpen(chat);
+  }, []);
+  // A swipe that starts on a paw belongs to the toy, even on the first drag.
+  const onGrab = useCallback((held: boolean) => {
+    pagerRef.current?.setScrollEnabled(!held && !locked);
+  }, [locked]);
   const onBattleChange = useCallback((playing: boolean) => setBattleActive(playing), []);
 
   // App Store screenshot mode only (see lib/screenshotMode) — inert in store builds.
@@ -44,12 +56,13 @@ export default function Main() {
   if (!onboarded && !SCREENSHOT_MODE) return <Redirect href="/onboarding" />;
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.flex, {backgroundColor: colors.bg}]}>
       <HUD />
       <PagerView
         ref={pagerRef}
         style={styles.flex}
         initialPage={0}
+        onPageSelected={(e) => setPage(e.nativeEvent.position)}
         scrollEnabled={!locked}
         overdrag
         onPageScroll={(e) => {
@@ -57,7 +70,7 @@ export default function Main() {
         }}
       >
         <View key="home" style={styles.flex}>
-          <HomeScreen onSwipeLockChange={onHomeLockChange} autoAsk={SCREENSHOT_MODE ? params.ask : undefined} autoFocus={SCREENSHOT_MODE && !!params.focus} />
+          <HomeScreen journey={journey} onGrab={onGrab} onSwipeLockChange={onHomeLockChange} autoAsk={SCREENSHOT_MODE ? params.ask : undefined} autoFocus={SCREENSHOT_MODE && !!params.focus} />
         </View>
         <View key="matcher" style={styles.flex}>
           <MatcherScreen />
@@ -66,8 +79,8 @@ export default function Main() {
           <ArenaScreen onBattleChange={onBattleChange} initialSegment={SCREENSHOT_MODE && params.seg === 'league' ? 'league' : undefined} />
         </View>
       </PagerView>
-      {locked ? (
-        <View style={{ height: insets.bottom }} />
+      {chatOpen || battleActive ? (
+        <View style={{ height: insets.bottom, backgroundColor: colors.bg }} />
       ) : (
         <PagerIndicator
           progress={progress}
@@ -80,6 +93,5 @@ export default function Main() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
 });

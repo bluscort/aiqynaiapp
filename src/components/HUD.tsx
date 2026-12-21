@@ -5,10 +5,11 @@ import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, w
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useMascot } from '@/hooks/useMascot';
 import { Avatar } from '@/components/Avatar';
-import { Glass } from '@/components/Glass';
-import { levelFromXp } from '@/lib/format';
+import { Ionicons } from '@expo/vector-icons';
+import { useT } from '@/i18n';
+import { levelFromXp, XP_PER_LEVEL } from '@/lib/progression';
 import { useUserStore } from '@/store/userStore';
-import { colors, radius } from '@/theme';
+import { radius, themed, useColors } from '@/theme';
 
 /** Pops when the value changes, so rewards from the Arena or quizzes are visible in the HUD. */
 function Stat({ value, children }: { value: number; children: ReactNode }) {
@@ -20,76 +21,119 @@ function Stat({ value, children }: { value: number; children: ReactNode }) {
       prev.current = value;
     }
   }, [value, scale]);
+  const styles = useStyles();
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <Animated.View style={style}>
-      <Glass style={styles.statPill}>{children}</Glass>
+      <View style={styles.statPill}>{children}</View>
     </Animated.View>
   );
 }
 
 /** Top bar: who you are and your level on the left (opens Profile), the daily streak on the right. */
-export function HUD() {
+export function HUD({ sky }: { sky?: string }) {
+  const c = useColors();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const name = useUserStore((s) => s.name);
+  const t = useT();
+  const coins = useUserStore((s) => s.coins);
   const xp = useUserStore((s) => s.xp);
   const { streak } = useMascot();
   const openProfile = () => router.push('/profile');
 
   return (
-    <View style={[styles.row, { paddingTop: insets.top + 8 }]}>
-      <Pressable onPress={openProfile} style={styles.profileTap} accessibilityRole="button" accessibilityLabel="Profile">
-        <Glass style={styles.profile} interactive>
-        <Avatar size={30} />
-        <View style={styles.who}>
-          <Text numberOfLines={1} style={styles.name}>
-            {name}
-          </Text>
-          <Text numberOfLines={1} style={styles.level}>
-            Lvl {levelFromXp(xp)}
-          </Text>
+    <View style={[styles.row, { paddingTop: insets.top + 8, backgroundColor: sky ?? c.bg }]}>
+      <Pressable
+        onPress={openProfile}
+        style={styles.profileTap}
+        accessibilityRole="button"
+        accessibilityLabel={t('profileTitle')}
+      >
+        <View style={styles.profile}>
+          <Avatar size={30} />
+          <View style={styles.who}>
+            <Text numberOfLines={1} style={styles.name}>
+              {name}
+            </Text>
+            <View style={styles.levelRow}>
+              <Text style={styles.level}>Lv. {levelFromXp(xp)}</Text>
+              <View style={styles.xp}>
+                <View
+                  style={{ backgroundColor: c.accent, width: `${((xp % XP_PER_LEVEL) / XP_PER_LEVEL) * 100}%`, height: '100%' }}
+                />
+              </View>
+            </View>
+          </View>
         </View>
-        </Glass>
       </Pressable>
 
       <View style={styles.stats}>
+        <Stat value={coins}>
+          <View style={styles.coin}>
+            <Ionicons name="star" size={11} color="#AC641F" />
+          </View>
+          <Text style={styles.statText}>{coins}</Text>
+        </Stat>
         <Stat value={streak}>
-          <Text style={styles.statText}>🔥 {streak}</Text>
+          <Ionicons name="flame" size={19} color="#EB6741" />
+          <Text style={styles.statText}>{streak}</Text>
         </Stat>
       </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((c) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingBottom: 8,
     gap: 8,
-    backgroundColor: colors.bg,
   },
   profileTap: { flexShrink: 1 },
   profile: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingLeft: 3,
+    backgroundColor: c.surface,
+    borderWidth: 2,
+    borderColor: c.borderStrong,
+    borderBottomWidth: 3,
+    paddingLeft: 4,
     paddingRight: 12,
-    height: 40,
+    height: 44,
     borderRadius: radius.pill,
   },
+  levelRow: { flexDirection: 'row', gap: 5, alignItems: 'center' },
+  xp: { width: 42, height: 6, borderRadius: 4, overflow: 'hidden', backgroundColor: c.surface2 },
+  coin: {
+    height: 18,
+    width: 18,
+    borderRadius: 10,
+    backgroundColor: c.tint,
+    borderWidth: 1.7,
+    borderColor: '#CA7F26',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   who: { flexShrink: 1 },
-  name: { color: colors.text, fontWeight: '800', fontSize: 13 },
-  level: { color: colors.muted, fontWeight: '600', fontSize: 11, marginTop: -1 },
-  stats: { flex: 1, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 6 },
+  name: { color: c.text, fontWeight: '800', fontSize: 13 },
+  level: { color: c.muted, fontWeight: '600', fontSize: 11, marginTop: -1 },
+  stats: { marginLeft: 'auto', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 6 },
   statPill: {
+    flexDirection: 'row',
+    gap: 4,
+    backgroundColor: c.surface,
+    borderWidth: 2,
+    borderColor: c.borderStrong,
+    borderBottomWidth: 3,
     height: 36,
-    paddingHorizontal: 12,
+    paddingHorizontal: 9,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  statText: { color: '#141413', fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
-});
+  statText: { color: c.text, fontSize: 13, fontWeight: '800', fontVariant: ['tabular-nums'] },
+}));

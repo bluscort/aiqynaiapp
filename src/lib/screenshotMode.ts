@@ -16,6 +16,7 @@ import { useUserStore } from '@/store/userStore';
  * `simctl openurl` makes iOS ask "Open in AiqynAI?", so the same paths can instead be passed
  * as a launch argument, which iOS exposes through NSUserDefaults:
  *   xcrun simctl launch <udid> kz.aiqyn.app -shot "/?page=1&calc=1"
+ *   xcrun simctl launch <udid> kz.aiqyn.app -shotXP 19600   (Amber Bay at level 50)
  */
 export const SCREENSHOT_MODE = process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1';
 
@@ -46,11 +47,12 @@ export function openLaunchShot() {
 export function seedScreenshotProfile() {
   if (!SCREENSHOT_MODE || seeded) return;
   seeded = true;
+  const shotXp = Platform.OS === 'ios' ? Number(Settings.get('shotXP') ?? 1240) : 1240;
   useUserStore.setState((s) => ({
     name: 'Айгерим',
     grade: 11,
     combo: 'math-phys',
-    xp: 1240,
+    xp: Number.isSafeInteger(shotXp) && shotXp >= 0 ? shotXp : 1240,
     coins: 186,
     streak: 12,
     lastFedDate: todayKey(),

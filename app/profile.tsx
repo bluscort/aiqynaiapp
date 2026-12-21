@@ -1,7 +1,8 @@
+import { Glass, GlassPressable } from '@/components/Glass';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActionSheetIOS, Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActionSheetIOS, Alert, Linking, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { RadarChart } from '@/components/RadarChart';
@@ -19,13 +20,15 @@ import { levelFromXp } from '@/lib/format';
 import { FREE_DAILY_QUESTIONS, manageSubscription, questionsLeft } from '@/lib/subscription';
 import { cancelReminders, scheduleDailyReminder } from '@/lib/notifications';
 import { useUserStore } from '@/store/userStore';
-import { colors, radius } from '@/theme';
+import { themed, useColors, radius } from '@/theme';
 import { GlassIconButton } from '@/components/Glass';
 
 const REMINDER_HOURS = [8, 16, 19, 21];
 const DEFAULT_NAME = 'Абитуриент';
 
 export default function Profile() {
+  const colors = useColors();
+  const styles = useStyles();
   const t = useT();
   const lang = useLang();
   const insets = useSafeAreaInsets();
@@ -103,12 +106,12 @@ export default function Profile() {
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]} keyboardShouldPersistTaps="handled">
         <View style={styles.identity}>
-          <Pressable onPress={editPhoto} style={styles.avatarWrap} accessibilityRole="button" accessibilityLabel={t('photoTitle')}>
+          <GlassPressable onPress={editPhoto} style={styles.avatarWrap} accessibilityRole="button" accessibilityLabel={t('photoTitle')}>
             <Avatar size={64} />
             <View style={styles.cameraBadge}>
               <Ionicons name="camera" size={13} color="#fff" />
             </View>
-          </Pressable>
+          </GlassPressable>
           <View style={styles.flex}>
             <Text style={styles.name} numberOfLines={1}>
               {store.name}
@@ -126,12 +129,12 @@ export default function Profile() {
             { label: t('streakLabel'), value: `🔥 ${streak}` },
             { label: t('battles'), value: battles },
           ].map((s) => (
-            <View key={s.label} style={styles.statBox}>
+            <Glass key={s.label} style={styles.statBox}>
               <Text style={styles.statValue}>{s.value}</Text>
               <Text style={styles.statLabel} numberOfLines={1}>
                 {s.label}
               </Text>
-            </View>
+            </Glass>
           ))}
         </View>
 
@@ -140,18 +143,18 @@ export default function Profile() {
           {store.premium ? (
             <>
               <Text style={styles.premiumOn}>{t('premiumActive')}</Text>
-              <Pressable onPress={() => void manageSubscription()} style={styles.linkRow} accessibilityRole="button">
-                <Ionicons name="settings-outline" size={18} color={colors.cyan} />
+              <GlassPressable onPress={() => void manageSubscription()} style={styles.linkRow} accessibilityRole="button">
+                <Ionicons name="settings-outline" size={18} color={colors.accent} />
                 <Text style={styles.link}>{t('premiumManage')}</Text>
-              </Pressable>
+              </GlassPressable>
             </>
           ) : (
             <>
               <Text style={styles.muted}>{t('questionsLeft', { n: questionsLeft(todayKey()), free: FREE_DAILY_QUESTIONS })}</Text>
-              <Pressable onPress={() => router.push('/paywall')} style={styles.premiumButton} accessibilityRole="button">
+              <GlassPressable tone="primary" onPress={() => router.push('/paywall')} style={styles.premiumButton} accessibilityRole="button">
                 <Ionicons name="sparkles" size={18} color="#fff" />
                 <Text style={styles.premiumButtonText}>{t('premiumTitle')}</Text>
-              </Pressable>
+              </GlassPressable>
             </>
           )}
         </Card>
@@ -179,13 +182,13 @@ export default function Profile() {
             maxLength={32}
             style={styles.input}
             placeholderTextColor={colors.faint}
-            selectionColor={colors.lime}
+            selectionColor={colors.accent}
             returnKeyType="done"
           />
 
           <View style={styles.divider} />
           <Label>{t('targetUni')}</Label>
-          <Pressable
+          <GlassPressable
             onPress={() => router.push('/university')}
             style={({ pressed }) => [styles.uniField, pressed && styles.pressed]}
             accessibilityRole="search"
@@ -201,7 +204,7 @@ export default function Profile() {
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.faint} />
-          </Pressable>
+          </GlassPressable>
           <Text style={styles.uniHint}>{t('uniSearchField', { n: WORLD_UNIVERSITY_COUNT.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU') })}</Text>
           <View style={styles.chips}>
             {TARGET_UNIVERSITY_IDS.map((id) => (
@@ -259,7 +262,7 @@ export default function Profile() {
             <Switch
               value={store.reminders.enabled}
               onValueChange={(v) => void toggleReminders(v)}
-              trackColor={{ true: colors.lime, false: colors.borderStrong }}
+              trackColor={{ true: colors.accent, false: colors.borderStrong }}
               thumbColor="#fff"
             />
           </View>
@@ -284,24 +287,24 @@ export default function Profile() {
             <Switch
               value={store.aiConsent}
               onValueChange={store.setAIConsent}
-              trackColor={{ true: colors.lime, false: colors.borderStrong }}
+              trackColor={{ true: colors.accent, false: colors.borderStrong }}
               thumbColor="#fff"
             />
           </View>
           <Text style={[styles.muted, styles.timeLabel]}>{t('aiConsentHint')}</Text>
           {!!PRIVACY_POLICY_URL && (
-            <Pressable onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)} style={styles.linkRow} accessibilityRole="link">
-              <Ionicons name="shield-checkmark-outline" size={18} color={colors.cyan} />
+            <GlassPressable onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)} style={styles.linkRow} accessibilityRole="link">
+              <Ionicons name="shield-checkmark-outline" size={18} color={colors.accent} />
               <Text style={styles.link}>{t('privacyPolicy')}</Text>
-            </Pressable>
+            </GlassPressable>
           )}
           {!!SUPPORT_EMAIL && (
-            <Pressable onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} style={styles.linkRow} accessibilityRole="link">
-              <Ionicons name="mail-outline" size={18} color={colors.cyan} />
+            <GlassPressable onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} style={styles.linkRow} accessibilityRole="link">
+              <Ionicons name="mail-outline" size={18} color={colors.accent} />
               <Text style={styles.link}>
                 {t('support')}: {SUPPORT_EMAIL}
               </Text>
-            </Pressable>
+            </GlassPressable>
           )}
         </Card>
       </ScrollView>
@@ -309,14 +312,14 @@ export default function Profile() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(colors => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 8 },
   title: { color: colors.text, fontSize: 24, fontWeight: '800' },
   content: { paddingHorizontal: 16, paddingTop: 8 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  avatarWrap: { width: 64, height: 64 },
+  avatarWrap: { width: 64, height: 64, borderRadius: 32 },
   cameraBadge: {
     position: 'absolute',
     right: -2,
@@ -324,7 +327,7 @@ const styles = StyleSheet.create({
     width: 24,
     height: 24,
     borderRadius: 12,
-    backgroundColor: colors.cyan,
+    backgroundColor: colors.primary,
     borderWidth: 2,
     borderColor: colors.bg,
     alignItems: 'center',
@@ -338,12 +341,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingVertical: 12,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderBottomWidth: 4,
-    borderBottomColor: colors.borderStrong,
-  },
+    },
   statValue: { color: colors.text, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
   statLabel: { color: colors.faint, fontSize: 11, marginTop: 3 },
   section: { marginTop: 14 },
@@ -381,7 +379,7 @@ const styles = StyleSheet.create({
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   toggleLabel: { color: colors.text, fontSize: 15 },
   error: { color: colors.red, fontSize: 12, marginTop: 6 },
-  premiumOn: { color: colors.lime, fontSize: 15, fontWeight: '800' },
+  premiumOn: { color: colors.accent, fontSize: 15, fontWeight: '800' },
   premiumButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -390,10 +388,9 @@ const styles = StyleSheet.create({
     marginTop: 12,
     paddingVertical: 12,
     borderRadius: radius.md,
-    backgroundColor: colors.cyan,
   },
   premiumButtonText: { color: '#fff', fontSize: 16, fontWeight: '800' },
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
-  link: { color: colors.cyan, fontSize: 15, fontWeight: '600' },
+  linkRow: { paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
+  link: { color: colors.accent, fontSize: 15, fontWeight: '600' },
   timeLabel: { marginTop: 12, marginBottom: 8, fontSize: 13 },
-});
+}));

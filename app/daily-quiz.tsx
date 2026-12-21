@@ -1,8 +1,9 @@
+import { Glass, GlassPressable } from '@/components/Glass';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Izyumchik } from '@/components/izyumchik';
@@ -11,9 +12,11 @@ import { useMascot } from '@/hooks/useMascot';
 import { useLang, useT } from '@/i18n';
 import { buildDailyQuiz } from '@/lib/quiz';
 import { REVIVE_MIN_CORRECT, useUserStore, type DailyAnswer, type DailyResult } from '@/store/userStore';
-import { answerFeedback, answerTiles, colors, radius } from '@/theme';
+import { themed, useColors, radius } from '@/theme';
 
 export default function DailyQuiz() {
+  const colors = useColors();
+  const styles = useStyles();
   const t = useT();
   const lang = useLang();
   const insets = useSafeAreaInsets();
@@ -94,9 +97,9 @@ export default function DailyQuiz() {
   return (
     <View style={[styles.root, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
-        <Pressable onPress={close} hitSlop={12} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel={t('close')}>
+        <GlassPressable onPress={close} hitSlop={12} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel={t('close')}>
           <Ionicons name="close" size={22} color={colors.text} />
-        </Pressable>
+        </GlassPressable>
         <Text style={styles.headerTitle}>{hardcore ? t('reviveTitle') : t('dailyTitle')}</Text>
         <View style={styles.closeBtn} />
       </View>
@@ -122,11 +125,11 @@ export default function DailyQuiz() {
           <Text style={styles.question}>{text.q}</Text>
           <View style={styles.options}>
             {text.options.map((option, i) => {
-              const tile = answerTiles[i % answerTiles.length]!;
+              const tile = colors.answers[i % colors.answers.length]!;
               const showCorrect = answered && i === q.answer;
               const showWrong = answered && i === selected && !isCorrect;
               return (
-                <Pressable
+                <GlassPressable
                   key={i}
                   onPress={() => choose(i)}
                   disabled={answered}
@@ -144,14 +147,14 @@ export default function DailyQuiz() {
                   <Text style={styles.optionText}>{option}</Text>
                   {showCorrect && <Ionicons name="checkmark-circle" size={22} color={colors.green} />}
                   {showWrong && <Ionicons name="close-circle" size={22} color={colors.red} />}
-                </Pressable>
+                </GlassPressable>
               );
             })}
           </View>
         </Animated.View>
 
         {answered && (
-          <Animated.View entering={FadeInDown.duration(250)} style={styles.feedback}>
+          <Animated.View entering={FadeInDown.duration(250)} ><Glass style={styles.feedback}>
             <Text style={[styles.feedbackTitle, { color: isCorrect ? colors.green : colors.red }]}>
               {isCorrect ? t('correct') : t('wrong', { a: text.options[q.answer]! })}
             </Text>
@@ -161,7 +164,7 @@ export default function DailyQuiz() {
                 {text.explain}
               </Text>
             )}
-          </Animated.View>
+          </Glass></Animated.View>
         )}
       </ScrollView>
 
@@ -172,7 +175,7 @@ export default function DailyQuiz() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(colors => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   center: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
   flex: { flex: 1 },
@@ -187,22 +190,16 @@ const styles = StyleSheet.create({
   rule: { color: colors.red, fontSize: 12, marginTop: 3, lineHeight: 17 },
   question: { color: colors.text, fontSize: 20, lineHeight: 28, fontWeight: '700' },
   options: { gap: 10, marginTop: 18 },
-  // Tactile answer cards: 2px outline, 4px bottom lip; the lip collapses on press like a key.
   option: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     padding: 12,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderBottomWidth: 4,
-    borderBottomColor: colors.borderStrong,
-  },
-  optionPressed: { backgroundColor: colors.surface2, transform: [{ translateY: 2 }], borderBottomWidth: 2, marginBottom: 2 },
-  optionCorrect: { borderColor: answerFeedback.correct.border, borderBottomColor: answerFeedback.correct.border, backgroundColor: answerFeedback.correct.bg },
-  optionWrong: { borderColor: answerFeedback.wrong.border, borderBottomColor: answerFeedback.wrong.border, backgroundColor: answerFeedback.wrong.bg },
+    },
+  optionPressed: { opacity: 0.8 },
+  optionCorrect: { borderWidth: 1.5, borderColor: colors.correct.border, backgroundColor: colors.correct.bg },
+  optionWrong: { borderWidth: 1.5, borderColor: colors.wrong.border, backgroundColor: colors.wrong.bg },
   badge: { width: 32, height: 32, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 14, fontWeight: '800' },
   optionText: { color: colors.text, fontSize: 16, flex: 1, fontWeight: '600' },
@@ -210,11 +207,6 @@ const styles = StyleSheet.create({
     marginTop: 16,
     padding: 14,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderBottomWidth: 4,
-    borderBottomColor: colors.borderStrong,
     gap: 6,
   },
   feedbackTitle: { fontSize: 15, fontWeight: '700' },
@@ -224,7 +216,7 @@ const styles = StyleSheet.create({
   resultBlock: { alignItems: 'center', gap: 8, marginTop: 20 },
   resultTitle: { color: colors.text, fontSize: 24, fontWeight: '800', textAlign: 'center' },
   resultText: { color: colors.muted, fontSize: 15, textAlign: 'center', lineHeight: 21 },
-  rewards: { color: colors.lime, fontSize: 18, fontWeight: '800', marginTop: 4 },
+  rewards: { color: colors.accent, fontSize: 18, fontWeight: '800', marginTop: 4 },
   satiety: { color: colors.faint, fontSize: 12 },
   resultActions: { alignSelf: 'stretch', gap: 10, marginTop: 28 },
-});
+}));

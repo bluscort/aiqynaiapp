@@ -7,9 +7,10 @@ import { useEffect } from 'react';
 import { openLaunchShot, seedScreenshotProfile } from '@/lib/screenshotMode';
 import { initSubscriptions } from '@/lib/subscription';
 import { useStoreHydrated } from '@/store/userStore';
-import { colors } from '@/theme';
+import { useColors } from '@/theme';
 
 export default function RootLayout() {
+  const colors = useColors();
   const hydrated = useStoreHydrated();
   useEffect(() => {
     if (!hydrated) return;
@@ -21,7 +22,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <KeyboardProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={colors.dark ? 'light' : 'dark'} />
       {hydrated ? (
         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
           <Stack.Screen name="index" />

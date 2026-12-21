@@ -16,7 +16,9 @@ import Animated, {
 import { SvgXml } from 'react-native-svg';
 import { useT } from '@/i18n';
 import type { Mood } from '@/lib/mascot';
+import type { PlushPose } from '@/lib/plush';
 import * as art from './artwork';
+import { boxer, robot } from './boxing';
 import { motion, poseAt } from './motion';
 
 interface Props {
@@ -24,6 +26,10 @@ interface Props {
   size?: number;
   thinking?: boolean;
   tumbling?: boolean;
+  joints?: SharedValue<PlushPose>;
+  fighter?: 'user' | 'bot';
+  /** Positive on the punch, negative on the recoil. */
+  strike?: SharedValue<number>;
   /** Progress of the home screen's transition into the compact chat header. */
   chatProgress?: SharedValue<number>;
   onPress?: () => void;
@@ -32,17 +38,22 @@ interface Props {
 
 // Keep the pen strokes static. Only the native views around them move each frame.
 const Drawing = memo(function Drawing({ paths }: { paths: string }) {
-  return (
-    <SvgXml
-      xml={`<svg viewBox="0 0 400 400">${paths}</svg>`}
-      width="100%"
-      height="100%"
-      style={StyleSheet.absoluteFill}
-    />
-  );
+  return <SvgXml xml={`<svg viewBox="0 0 400 400">${paths}</svg>`} width="100%" height="100%" style={StyleSheet.absoluteFill} />;
 });
 
-export function Izyumchik({ mood, size = 180, thinking, tumbling, chatProgress, onPress, onLongPress }: Props) {
+export const Izyumchik = memo(function Izyumchik({
+  mood,
+  size = 180,
+  thinking,
+  tumbling,
+  joints,
+  fighter,
+  strike,
+  chatProgress,
+  onPress,
+  onLongPress,
+}: Props) {
+  const layers = fighter === 'bot' ? robot : fighter ? boxer : art;
   const t = useT();
   const expression = thinking ? 'thinking' : mood;
   const duration = motion[expression].duration;
@@ -58,18 +69,55 @@ export function Izyumchik({ mood, size = 180, thinking, tumbling, chatProgress, 
   }, [duration, reduceMotion, tumbling, turns]);
 
   const unit = size / 400;
-  const pose = useDerivedValue(() => poseAt(expression, turns.value, chatProgress?.value ?? (size <= 96 ? 1 : 0)));
+  const pose = useDerivedValue(() => {
+    const base = poseAt(expression, turns.value, chatProgress?.value ?? (!fighter && size <= 96 ? 1 : 0));
+    const p = joints?.value;
+    if (p && tumbling) {
+      return {
+        ...base,
+        y: 0,
+        tilt: p.head,
+        arm: 48 + p.arm,
+        paw: p.paw,
+        tall: 9 + p.tall,
+        floppy: p.floppy,
+        left: p.left,
+        right: p.right,
+        blink: p.flinch > 0.24,
+      };
+    }
+    if (fighter) {
+      const hit = strike?.value ?? 0;
+      const bob = Math.sin(turns.value * 4 * Math.PI);
+      return {
+        ...base,
+        y: bob * 5,
+        tilt: base.tilt + 15 * hit,
+        tall: base.tall - 28 * hit,
+        floppy: base.floppy + 16 * hit,
+        arm: -7 + 6 * bob + 28 * hit,
+        paw: 35 + 5 * bob - 29 * hit,
+        left: bob * 4 + 19 * hit,
+        right: -bob * 3 - 9 * hit,
+        blink: base.blink || hit < -0.28,
+      };
+    }
+    return { ...base, left: base.legs, right: -base.legs };
+  });
   const lift = useAnimatedStyle(() => ({
     transform: [{ translateY: unit * pose.value.y }, { scale: press.value }],
   }));
   const shadow = useAnimatedStyle(() => ({
-    opacity: tumbling ? 0 : pose.value.shadowOpacity,
+    opacity: tumbling || fighter ? 0 : pose.value.shadowOpacity,
     transform: [{ scaleX: pose.value.shadowScale }],
   }));
   const body = useAnimatedStyle(() => ({ opacity: pose.value.bodyOpacity }));
-  const legs = useAnimatedStyle(() => ({ transform: [{ rotate: `${pose.value.legs}deg` }] }));
+  const left = useAnimatedStyle(() => ({ transform: [{ rotate: `${pose.value.left}deg` }] }));
+  const right = useAnimatedStyle(() => ({ transform: [{ rotate: `${pose.value.right}deg` }] }));
   const paw = useAnimatedStyle(() => ({ transform: [{ rotate: `${pose.value.paw}deg` }] }));
-  const wave = useAnimatedStyle(() => ({ transform: [{ rotate: `${pose.value.arm}deg` }] }));
+  const wave = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${pose.value.arm}deg` }, { scaleX: 1 + 0.45 * Math.max(0, strike?.value ?? 0) }],
+  }));
   const head = useAnimatedStyle(() => ({
     transform: [
       { translateX: pose.value.headX * unit },
@@ -88,6 +136,8 @@ export function Izyumchik({ mood, size = 180, thinking, tumbling, chatProgress, 
 
   return (
     <Pressable
+      disabled={!!fighter}
+      accessible={!fighter}
       onPress={() => {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         onPress?.();
@@ -105,24 +155,39 @@ export function Izyumchik({ mood, size = 180, thinking, tumbling, chatProgress, 
       </Animated.View>
       <Animated.View style={[styles.layer, lift]} pointerEvents="none">
         <Animated.View style={[styles.layer, body]}>
-          <Animated.View style={[styles.legs, legs]}><Drawing paths={art.legs} /></Animated.View>
-          <Animated.View style={[styles.paw, paw]}><Drawing paths={art.paw} /></Animated.View>
-          <Animated.View style={[styles.wave, wave]}><Drawing paths={art.wave} /></Animated.View>
-          <Drawing paths={art.body} />
+          <Animated.View style={[styles.left, left]}>
+            <Drawing paths={layers.leftFoot} />
+          </Animated.View>
+          <Animated.View style={[styles.right, right]}>
+            <Drawing paths={layers.rightFoot} />
+          </Animated.View>
+          <Animated.View style={[styles.paw, paw]}>
+            <Drawing paths={layers.paw} />
+          </Animated.View>
+          <Animated.View style={[styles.wave, wave]}>
+            <Drawing paths={layers.wave} />
+          </Animated.View>
+          <Drawing paths={layers.body} />
         </Animated.View>
         <Animated.View style={[styles.head, head]}>
-          <Animated.View style={[styles.floppy, floppy]}><Drawing paths={art.floppyEar} /></Animated.View>
-          <Animated.View style={[styles.tall, tall]}><Drawing paths={art.tallEar} /></Animated.View>
-          <Drawing paths={art.head + art.expressions[expression] + art.nose} />
-          <Animated.View style={[styles.layer, openEyes]}>
-            <Drawing paths={expression === 'critical' ? art.tiredEyes : art.eyes} />
+          <Animated.View style={[styles.floppy, floppy]}>
+            <Drawing paths={layers.floppyEar} />
           </Animated.View>
-          <Animated.View style={[styles.layer, closedEyes]}><Drawing paths={art.shutEyes} /></Animated.View>
+          <Animated.View style={[styles.tall, tall]}>
+            <Drawing paths={layers.tallEar} />
+          </Animated.View>
+          <Drawing paths={fighter === 'bot' ? robot.head : art.head + art.expressions[expression] + art.nose} />
+          <Animated.View style={[styles.layer, openEyes]}>
+            <Drawing paths={expression === 'critical' && !fighter ? art.tiredEyes : layers.eyes} />
+          </Animated.View>
+          <Animated.View style={[styles.layer, closedEyes]}>
+            <Drawing paths={layers.shutEyes} />
+          </Animated.View>
         </Animated.View>
       </Animated.View>
     </Pressable>
   );
-}
+});
 
 // Anchor each joint in the same coordinate system as the SVG.
 const joint = (x: number, y: number) => ({
@@ -131,7 +196,8 @@ const joint = (x: number, y: number) => ({
 });
 const styles = StyleSheet.create({
   layer: StyleSheet.absoluteFill,
-  legs: joint(200, 310),
+  left: joint(178, 310),
+  right: joint(222, 310),
   paw: joint(155, 246),
   wave: joint(240, 245),
   head: joint(200, 180),

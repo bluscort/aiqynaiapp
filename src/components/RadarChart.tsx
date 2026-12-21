@@ -1,15 +1,15 @@
 import Svg, { Circle, G, Line, Polygon, Text as SvgText } from 'react-native-svg';
-import { colors } from '@/theme';
+import { useColors } from '@/theme';
 
 interface Axis {
   label: string;
   value: number;
 }
 
-const GRID = 'rgba(20,20,19,0.12)';
 
 /** XP-per-subject radar. Values are normalised to the strongest subject. */
 export function RadarChart({ axes, size = 280 }: { axes: Axis[]; size?: number }) {
+  const colors = useColors();
   const c = size / 2;
   const r = size / 2 - 34;
   const max = Math.max(1, ...axes.map((a) => a.value));
@@ -22,19 +22,19 @@ export function RadarChart({ axes, size = 280 }: { axes: Axis[]; size?: number }
   return (
     <Svg width={size} height={size}>
       {[0.25, 0.5, 0.75, 1].map((k) => (
-        <Polygon key={k} points={ring(k)} fill="none" stroke={GRID} strokeWidth={1} />
+        <Polygon key={k} points={ring(k)} fill="none" stroke={colors.borderStrong} strokeWidth={1} />
       ))}
       {axes.map((_, i) => {
         const [x, y] = point(i, 1);
-        return <Line key={i} x1={c} y1={c} x2={x} y2={y} stroke={GRID} strokeWidth={1} />;
+        return <Line key={i} x1={c} y1={c} x2={x} y2={y} stroke={colors.borderStrong} strokeWidth={1} />;
       })}
-      <Polygon points={shape} fill="rgba(37,99,235,0.16)" stroke={colors.cyan} strokeWidth={2} />
+      <Polygon points={shape} fill={colors.tint} stroke={colors.accent} strokeWidth={2} />
       {axes.map((a, i) => {
         const [x, y] = point(i, Math.max(0.04, a.value / max));
         const [lx, ly] = point(i, 1.2);
         return (
           <G key={a.label}>
-            <Circle cx={x} cy={y} r={3.5} fill={colors.cyan} stroke="#FFFFFF" strokeWidth={1.5} />
+            <Circle cx={x} cy={y} r={3.5} fill={colors.accent} stroke={colors.surface} strokeWidth={1.5} />
             <SvgText x={lx} y={ly + 4} fill={colors.muted} fontSize={11} fontWeight="700" textAnchor="middle">
               {a.label}
             </SvgText>

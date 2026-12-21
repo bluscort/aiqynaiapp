@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react';
 import { Linking, Text, type StyleProp, type TextStyle } from 'react-native';
-import { colors } from '@/theme';
+import { useColors } from '@/theme';
 
 /**
  * Minimal markdown for tutor answers: **bold**, *italic*, [links](https://…), bare https:// URLs,
@@ -12,13 +12,12 @@ import { colors } from '@/theme';
 const INLINE =
   /(\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s)\]]+|(?<![\p{L}\p{N}*])\*(?=\p{L})[^*\n]+?\*(?![\p{L}\p{N}*]))/gu;
 
-const linkStyle: TextStyle = { color: colors.cyan, textDecorationLine: 'underline' };
 
 function open(url: string) {
   void Linking.openURL(url).catch(() => {});
 }
 
-function inline(line: string, keyPrefix: string, base?: TextStyle): ReactNode[] {
+function inline(line: string, keyPrefix: string, linkStyle: TextStyle, base?: TextStyle): ReactNode[] {
   return line
     .split(INLINE)
     .filter(Boolean)
@@ -68,6 +67,7 @@ function inline(line: string, keyPrefix: string, base?: TextStyle): ReactNode[] 
 }
 
 export function RichText({ text, style }: { text: string; style?: StyleProp<TextStyle> }) {
+  const linkStyle: TextStyle = { color: useColors().accent, textDecorationLine: 'underline' };
   const lines = text.split('\n');
   return (
     <Text style={style}>
@@ -81,7 +81,7 @@ export function RichText({ text, style }: { text: string; style?: StyleProp<Text
         line = line.replace(/^(\s*)[-*]\s+/, '$1• ');
         return (
           <Fragment key={li}>
-            {inline(line, String(li), heading ? { fontWeight: '700' } : undefined)}
+            {inline(line, String(li), linkStyle, heading ? { fontWeight: '700' } : undefined)}
             {li < lines.length - 1 ? '\n' : null}
           </Fragment>
         );

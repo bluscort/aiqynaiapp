@@ -70,8 +70,10 @@ supabase/functions/  edge functions
 
 - **[Izyumchik](docs/izyumchik.gif)** waves at 60% satiety or more, lowers his paws when hungry, and folds his ears after two full days without a feeding. Each correct daily answer adds 20% satiety, which resets daily. After five skipped days the streak burns. Answer at least four out of five questions on the hardcore test to bring him back.
 - **Demo shortcut.** In development, long-press the mascot on the home screen to cycle through moods. Repeat until "preview" disappears to return to the real state.
+- **Plush toy.** Drag Izyumchik directly or tap five times to send him tumbling. Catch him in flight or use the reset button to return to the clearing. [Watch the throw and the robot duel](docs/izyumchik-game.mp4).
+- **[Journey map](docs/locations.png).** Home starts in Apple Valley. At level 50 (19,600 XP) it changes to Amber Bay, then at level 100 (39,600 XP) to Sky City. Tap the route below the streak to preview the three locations and see how much XP you still need.
 - **Smart Matcher.** Grant probability is a logistic curve around each program's cutoff (σ ≈ 5 points). The rural quota uses the rural cutoff, and the social quota takes 4 points off the cutoff. The final plan is 1 Reach, 2 Target and 1 Safety, most ambitious first. You can copy or share it.
-- **Arena.** 5 questions in 60 seconds against a bot that is right 68% of the time and answers in 1.6–6 seconds. A correct answer scores 100 points plus a speed bonus of up to 100. A win gives +50 XP and +15 coins.
+- **Arena.** Five questions in 60 seconds. The first correct answer lands a punch and earns one point. Each fighter gets one attempt per question. Two misses score nothing. The robot has 68% accuracy and takes longer to read longer questions. Winning gives +50 XP and +15 coins.
 - **Questions.** Hand-written RU/KZ questions plus generators that create new numeric versions of math, physics and informatics tasks.
 
 ## Before production

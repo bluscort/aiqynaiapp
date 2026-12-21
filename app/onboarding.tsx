@@ -1,8 +1,9 @@
+import { Glass, GlassPressable } from '@/components/Glass';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewInstance } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn, FadeInDown, FadeInUp, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +21,7 @@ import { isAIConfigured } from '@/lib/ai';
 import { SCREENSHOT_MODE } from '@/lib/screenshotMode';
 import { FREE_DAILY_QUESTIONS } from '@/lib/subscription';
 import { useUserStore } from '@/store/userStore';
-import { colors, radius } from '@/theme';
+import { themed, useColors, radius } from '@/theme';
 
 /**
  * First-launch dialog with the mascot. It asks for language, name, dream university,
@@ -49,6 +50,8 @@ const DEFAULT_TARGET = 'satbayev';
 let seq = 0;
 
 export default function Onboarding() {
+  const colors = useColors();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [lang, setLang] = useState<Lang>(useUserStore.getState().language);
@@ -264,9 +267,9 @@ export default function Onboarding() {
           <Animated.View
             key={m.id}
             entering={(m.from === 'bot' ? FadeInUp : FadeInDown).duration(280)}
-            style={[styles.bubble, m.from === 'bot' ? styles.botBubble : styles.meBubble]}
+            style={[m.from === 'bot' ? styles.botBubble : styles.meBubble]}
           >
-            <Text style={[styles.bubbleText, m.from === 'me' && styles.meText]}>{m.text}</Text>
+            <Glass tone={m.from === 'bot' ? 'plain' : 'primary'} style={styles.bubble}><Text style={[styles.bubbleText, m.from === 'me' && styles.meText]}>{m.text}</Text></Glass>
           </Animated.View>
         ))}
         {typing && (
@@ -288,14 +291,14 @@ export default function Onboarding() {
         {step === 'uni' && (
           <View style={styles.suggestions}>
             {suggestions.map((s) => (
-              <Pressable key={s.targetId} onPress={() => pickUni(s)} style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
+              <GlassPressable key={s.targetId} onPress={() => pickUni(s)} style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}>
                 <Text style={styles.suggestionTitle} numberOfLines={1}>
                   {s.title}
                 </Text>
                 <Text style={styles.suggestionSub} numberOfLines={1}>
                   {s.subtitle}
                 </Text>
-              </Pressable>
+              </GlassPressable>
             ))}
             {suggestions.length === 0 && (
               <View style={styles.chips}>
@@ -329,7 +332,7 @@ export default function Onboarding() {
 
         {textStep && (
           <View style={styles.inputRow}>
-            <TextInput
+            <Glass style={styles.flex}><TextInput
               value={input}
               onChangeText={setInput}
               onSubmitEditing={onSubmit}
@@ -340,24 +343,24 @@ export default function Onboarding() {
               returnKeyType="send"
               placeholder={step === 'name' ? t('obNamePlaceholder') : step === 'uni' ? t('obUniPlaceholder') : t('obScorePlaceholder')}
               placeholderTextColor={colors.faint}
-              selectionColor={colors.cyan}
+              selectionColor={colors.accent}
               style={styles.input}
               maxLength={step === 'score' ? 6 : 60}
-            />
-            <Pressable
-              onPress={onSubmit}
+            /></Glass>
+            <GlassPressable
+              tone="primary" onPress={onSubmit}
               disabled={!input.trim()}
               style={[styles.send, !input.trim() && styles.sendDisabled]}
               accessibilityRole="button"
               accessibilityLabel="Send"
             >
               <Ionicons name="arrow-up" size={20} color="#fff" />
-            </Pressable>
+            </GlassPressable>
           </View>
         )}
 
         {step === 'consent' && (
-          <Animated.View entering={FadeInUp.duration(300)} style={styles.consent}>
+          <Animated.View entering={FadeInUp.duration(300)} ><Glass style={styles.consent}>
             {(
               [
                 ['obConsentWhat', 'obConsentWhatText', 'chatbubbles-outline'],
@@ -366,7 +369,7 @@ export default function Onboarding() {
               ] as const
             ).map(([title, text, icon]) => (
               <View key={title} style={styles.consentRow}>
-                <Ionicons name={icon} size={18} color={colors.cyan} style={styles.consentIcon} />
+                <Ionicons name={icon} size={18} color={colors.accent} style={styles.consentIcon} />
                 <View style={styles.flex}>
                   <Text style={styles.consentTitle}>{t(title)}</Text>
                   <Text style={styles.consentText}>{t(text)}</Text>
@@ -376,15 +379,15 @@ export default function Onboarding() {
             <Text style={styles.consentAsk}>{t('obConsentAsk')}</Text>
             <Text style={styles.consentNote}>{t('obConsentChange')}</Text>
             {!!PRIVACY_POLICY_URL && (
-              <Pressable onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)} accessibilityRole="link" hitSlop={6}>
+              <GlassPressable onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)} accessibilityRole="link" hitSlop={6}>
                 <Text style={styles.consentLink}>{t('privacyPolicy')}</Text>
-              </Pressable>
+              </GlassPressable>
             )}
             <PrimaryButton label={t('obConsentAllow')} onPress={() => answerConsent(true)} />
-            <Pressable onPress={() => answerConsent(false)} style={styles.consentLater} accessibilityRole="button">
+            <GlassPressable onPress={() => answerConsent(false)} style={styles.consentLater} accessibilityRole="button">
               <Text style={styles.consentLaterText}>{t('obConsentLater')}</Text>
-            </Pressable>
-          </Animated.View>
+            </GlassPressable>
+          </Glass></Animated.View>
         )}
 
         {step === 'done' && (
@@ -397,15 +400,14 @@ export default function Onboarding() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(colors => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   header: { alignItems: 'center', paddingBottom: 8 },
   thread: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 16, gap: 10 },
-  // Same bubbles as the chat (iOS Messages style): mascot grey on the left, student blue on the right.
-  bubble: { maxWidth: '84%', paddingHorizontal: 13, paddingVertical: 8, borderRadius: 19 },
-  botBubble: { alignSelf: 'flex-start', backgroundColor: '#E9E9EB', borderBottomLeftRadius: 6 },
-  meBubble: { alignSelf: 'flex-end', backgroundColor: colors.cyan, borderBottomRightRadius: 6 },
+  bubble: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 19 },
+  botBubble: { alignSelf: 'flex-start', maxWidth: '84%' },
+  meBubble: { alignSelf: 'flex-end', maxWidth: '84%' },
   bubbleText: { color: colors.text, fontSize: 16, lineHeight: 21 },
   meText: { color: '#fff' },
   typing: { color: colors.faint, fontSize: 13, marginLeft: 4 },
@@ -416,32 +418,22 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.border,
-  },
+    },
   pressed: { opacity: 0.6 },
   suggestionTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },
   suggestionSub: { color: colors.muted, fontSize: 12, marginTop: 2 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   input: {
-    flex: 1,
     color: colors.text,
     fontSize: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.border,
-  },
+    },
   consent: {
     gap: 10,
     padding: 14,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
   },
   consentRow: { flexDirection: 'row', gap: 10 },
   consentIcon: { marginTop: 2 },
@@ -449,9 +441,9 @@ const styles = StyleSheet.create({
   consentText: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 1 },
   consentAsk: { color: colors.text, fontSize: 14, lineHeight: 20, fontWeight: '600', marginTop: 2 },
   consentNote: { color: colors.faint, fontSize: 12, lineHeight: 16 },
-  consentLink: { color: colors.cyan, fontSize: 13, fontWeight: '600', textDecorationLine: 'underline' },
-  consentLater: { alignSelf: 'center', paddingVertical: 6 },
+  consentLink: { color: colors.accent, fontSize: 13, fontWeight: '600', textDecorationLine: 'underline' },
+  consentLater: { paddingHorizontal: 12, alignSelf: 'center', paddingVertical: 6 },
   consentLaterText: { color: colors.muted, fontSize: 15, fontWeight: '700' },
-  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.cyan, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   sendDisabled: { opacity: 0.4 },
-});
+}));

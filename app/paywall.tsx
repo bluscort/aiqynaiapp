@@ -1,8 +1,9 @@
+import { Glass, GlassPressable } from '@/components/Glass';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Izyumchik } from '@/components/izyumchik';
@@ -20,11 +21,13 @@ import {
   type PremiumProduct,
 } from '@/lib/subscription';
 import { useUserStore } from '@/store/userStore';
-import { colors, radius } from '@/theme';
+import { themed, useColors, radius } from '@/theme';
 import { GlassIconButton } from '@/components/Glass';
 
 /** AiqynAI Premium paywall (App Store guideline 3.1.2: price, period, auto-renew terms, restore, legal links). */
 export default function Paywall() {
+  const colors = useColors();
+  const styles = useStyles();
   const t = useT();
   const insets = useSafeAreaInsets();
   const premium = useUserStore((s) => s.premium);
@@ -81,19 +84,19 @@ export default function Paywall() {
         <View style={styles.perks}>
           {perks.map((p, i) => (
             <Animated.View key={p} entering={FadeInDown.delay(80 * i).duration(260)} style={styles.perk}>
-              <Ionicons name="checkmark-circle" size={22} color={colors.lime} />
+              <Ionicons name="checkmark-circle" size={22} color={colors.accent} />
               <Text style={styles.perkText}>{p}</Text>
             </Animated.View>
           ))}
         </View>
 
         {premium ? (
-          <View style={styles.card}>
+          <Glass style={styles.card}>
             <Text style={styles.active}>{t('premiumActive')}</Text>
             <PrimaryButton label={t('premiumManage')} tone="ghost" onPress={() => void manageSubscription()} />
-          </View>
+          </Glass>
         ) : (
-          <View style={styles.card}>
+          <Glass style={styles.card}>
             {product === 'loading' ? (
               <View style={styles.priceRow}>
                 <ActivityIndicator color={colors.muted} />
@@ -112,24 +115,24 @@ export default function Paywall() {
               onPress={() => void buy()}
               disabled={busy !== null}
             />
-          </View>
+          </Glass>
         )}
 
         {!!message && <Text style={styles.message}>{message}</Text>}
 
-        <Pressable onPress={() => void restore()} disabled={busy !== null} style={styles.restore} accessibilityRole="button">
+        <GlassPressable onPress={() => void restore()} disabled={busy !== null} style={styles.restore} accessibilityRole="button">
           <Text style={styles.link}>{busy === 'restore' ? '…' : t('premiumRestore')}</Text>
-        </Pressable>
+        </GlassPressable>
 
         <Text style={styles.legal}>{t('premiumLegal')}</Text>
         <View style={styles.legalLinks}>
-          <Pressable onPress={() => void Linking.openURL(TERMS_OF_USE_URL)} hitSlop={8} accessibilityRole="link">
+          <GlassPressable onPress={() => void Linking.openURL(TERMS_OF_USE_URL)} hitSlop={8} accessibilityRole="link">
             <Text style={styles.legalLink}>{t('termsOfUse')}</Text>
-          </Pressable>
+          </GlassPressable>
           {!!PRIVACY_POLICY_URL && (
-            <Pressable onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)} hitSlop={8} accessibilityRole="link">
+            <GlassPressable onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)} hitSlop={8} accessibilityRole="link">
               <Text style={styles.legalLink}>{t('privacyPolicy')}</Text>
-            </Pressable>
+            </GlassPressable>
           )}
         </View>
       </ScrollView>
@@ -137,7 +140,7 @@ export default function Paywall() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed(colors => StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   header: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16 },
   content: { paddingHorizontal: 20, alignItems: 'stretch' },
@@ -152,22 +155,17 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
     borderRadius: radius.md,
-    backgroundColor: colors.surface,
-    borderWidth: 2,
-    borderColor: colors.border,
-    borderBottomWidth: 4,
-    borderBottomColor: colors.borderStrong,
-  },
+    },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   productName: { color: colors.muted, fontSize: 14, fontWeight: '700' },
   price: { color: colors.text, fontSize: 24, fontWeight: '900' },
-  active: { color: colors.lime, fontSize: 16, fontWeight: '800' },
+  active: { color: colors.accent, fontSize: 16, fontWeight: '800' },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
   message: { color: colors.text, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 12 },
-  restore: { alignSelf: 'center', paddingVertical: 12, marginTop: 4 },
-  link: { color: colors.cyan, fontSize: 14, fontWeight: '600' },
+  restore: { paddingHorizontal: 12, alignSelf: 'center', paddingVertical: 12, marginTop: 4 },
+  link: { color: colors.accent, fontSize: 14, fontWeight: '600' },
   legal: { color: colors.faint, fontSize: 11, lineHeight: 16, textAlign: 'center' },
   // One link per line: side by side they overflow narrow screens ("Условия использования" got cut off).
   legalLinks: { alignItems: 'center', gap: 10, marginTop: 12 },
-  legalLink: { color: colors.cyan, fontSize: 14, fontWeight: '600', textDecorationLine: 'underline', textAlign: 'center' },
-});
+  legalLink: { color: colors.accent, fontSize: 14, fontWeight: '600', textDecorationLine: 'underline', textAlign: 'center' },
+}));

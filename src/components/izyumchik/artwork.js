@@ -101,11 +101,13 @@ const shutEyes = hatch('M169 153 Q179 160 188 152 M224 149 Q233 156 243 148',4,i
 const tiredEyes = hatch('M163 146 L185 152 L165 158 M245 142 L224 150 L246 155',4.2,ink);
 
 // Feet point away from one another, the front one lifted a little.
-const legs = [
+const leftFoot = [
   outline(`M162 304 Q160 324 156 340 Q136 342 134 357 L132 356 Q131 366 142 370
     L140 372 Q163 379 180 368 L181 371 Q188 366 189 350 L191 353 Q192 334 200 319Z`),
   wash('M162 310 Q162 327 156 341 L163 340 Q167 331 184 329 L191 337 L197 316Z M135 361 Q155 372 185 356 L180 366 Q146 380 135 361'),
   hatch('M157 342 L164 341 M142 364 L146 369 M149 365 L154 371 M157 366 L161 370 M164 365 L166 367 M181 347 L182 341 M172 337 L176 335'),
+].join('');
+const rightFoot = [
   outline(`M204 318 Q209 333 211 346 L213 344 Q211 358 221 363 L220 365
     Q230 371 244 367 L241 370 Q261 368 265 356 L267 358 Q274 342 260 335
     Q252 330 242 332 L236 305 Z`),
@@ -147,4 +149,5 @@ const body = [
 const shadow = wash('M115 386 C121 376 266 375 286 385 C303 395 123 399 115 386','#DCCBB6')
   + hatch('M124 383 L147 383 M113 388 L157 388 M165 391 L212 391 M238 384 L291 384 M262 390 L280 390',1.9);
 
-module.exports = { tallEar, floppyEar, head, eyes, nose, expressions, shutEyes, tiredEyes, legs, paw, wave, body, shadow };
+const legs = leftFoot + rightFoot;
+module.exports = { leftFoot, rightFoot, tallEar, floppyEar, head, eyes, nose, expressions, shutEyes, tiredEyes, legs, paw, wave, body, shadow };
