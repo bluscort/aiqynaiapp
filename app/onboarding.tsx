@@ -6,7 +6,7 @@ import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn, FadeInDown, FadeInUp, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Orb } from '@/components/Orb';
+import { Izyumchik } from '@/components/izyumchik';
 import { Chip, PrimaryButton } from '@/components/ui';
 import { COMBOS, type ComboId } from '@/data/combos';
 import { resolveTarget, worldTargetId } from '@/data/target';
@@ -91,7 +91,7 @@ export default function Onboarding() {
   // Screenshot mode only: jump straight to the AI-consent step.
   const { step: jump } = useLocalSearchParams<{ step?: string }>();
 
-  // The orb pops in first, then starts talking.
+  // The mascot pops in first, then starts talking.
   useEffect(() => {
     if (SCREENSHOT_MODE && jump === 'consent') {
       answers.current.name = 'Alex';
@@ -255,7 +255,7 @@ export default function Onboarding() {
     <KeyboardAvoidingView style={styles.root} behavior="padding">
       <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <Animated.View entering={ZoomIn.springify().damping(11).mass(0.8)}>
-          <Orb mood="happy" size={step === null && messages.length === 0 ? 150 : 96} thinking={typing} />
+          <Izyumchik mood="happy" size={step === null && messages.length === 0 ? 150 : 96} thinking={typing} />
         </Animated.View>
       </View>
 

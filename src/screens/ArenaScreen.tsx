@@ -4,7 +4,7 @@ import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleS
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/Avatar';
-import { Orb } from '@/components/Orb';
+import { Izyumchik } from '@/components/izyumchik';
 import { Card, PrimaryButton, Segmented } from '@/components/ui';
 import type { Subject } from '@/data/combos';
 import type { Question } from '@/data/questions';
@@ -160,7 +160,7 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
   if (phase === 'lobby') {
     return (
       <View style={styles.lobby}>
-        <Orb mood="happy" size={120} />
+        <Izyumchik mood="happy" size={120} />
         <Text style={styles.lobbyTitle}>{t('battleTitle')}</Text>
         <Text style={styles.lobbyText}>{t('battleRules')}</Text>
         <Text style={styles.lobbyReward}>{t('battleRewards')}</Text>
@@ -175,7 +175,7 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
     const subKey: Record<DuelOutcome, StringKey> = { win: 'winSub', lose: 'loseSub', draw: 'drawSub' };
     return (
       <Animated.View entering={ZoomIn.duration(300)} style={styles.lobby}>
-        <Orb mood={outcome === 'lose' ? 'hungry' : 'happy'} size={110} />
+        <Izyumchik mood={outcome === 'lose' ? 'hungry' : 'happy'} size={110} />
         <Text style={[styles.resultTitle, { color: outcome === 'win' ? colors.lime : colors.text }]}>{t(titleKey[outcome])}</Text>
         <Text style={styles.resultScore}>
           {scores.user} : {scores.bot}

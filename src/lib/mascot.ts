@@ -2,11 +2,11 @@ import { daysBetween, todayKey } from './date';
 
 export type Mood = 'happy' | 'hungry' | 'critical';
 
-/** Full skipped days after which the orb enters the critical zone. */
+/** Full skipped days after which the mascot enters the critical zone. */
 export const CRITICAL_MISSED_DAYS = 2;
 /** Full skipped days after which the streak burns and a hardcore revival test is required. */
 export const GHOST_MISSED_DAYS = 5;
-/** Satiety (%) from which the orb is considered full today. */
+/** Satiety (%) from which the mascot is considered full today. */
 export const HAPPY_SATIETY = 60;
 
 export interface MascotInput {
@@ -22,7 +22,7 @@ export interface MascotState {
   satiety: number;
   /** Fully skipped days since the last feeding (0 if fed today or yesterday). */
   missedDays: number;
-  /** Streak burned — only a hardcore test brings the orb back. */
+  /** Streak burned — only a hardcore test brings the mascot back. */
   ghost: boolean;
   /** Streak as shown in the HUD (0 once burned). */
   streak: number;

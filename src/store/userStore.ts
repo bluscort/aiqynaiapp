@@ -104,7 +104,7 @@ interface PersistedState {
 }
 
 interface UserState extends PersistedState {
-  /** Demo-only override of the orb mood (long-press the orb). Not persisted. */
+  /** Demo-only override of the mascot mood (long-press the mascot). Not persisted. */
   moodPreview: Mood | null;
   setLanguage: (language: Lang) => void;
   updateProfile: (patch: Partial<Pick<PersistedState, 'name' | 'grade' | 'targetUniId' | 'combo'>>) => void;

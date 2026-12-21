@@ -6,7 +6,7 @@ import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatInput } from '@/components/ChatInput';
 import { ChatThread, type ChatMessage } from '@/components/ChatThread';
-import { Orb } from '@/components/Orb';
+import { Izyumchik } from '@/components/izyumchik';
 import { PrimaryButton } from '@/components/ui';
 import { getCombo } from '@/data/combos';
 import { resolveTarget } from '@/data/target';
@@ -24,9 +24,9 @@ import { useUserStore } from '@/store/userStore';
 import { colors, radius } from '@/theme';
 import { GlassIconButton } from '@/components/Glass';
 
-const ORB_SIZE = 184;
+const MASCOT_SIZE = 184;
 const HEAD_SCALE = 0.3;
-/** Vertical centre of the floating orb head in chat mode. */
+/** Vertical centre of the floating mascot head in chat mode. */
 const HEAD_CENTER_Y = 30;
 const CHAT_TOP_INSET = 64;
 /** Space between the top of the keyboard and the message field. */
@@ -71,7 +71,7 @@ export function HomeScreen({
 
   const chatProgress = useSharedValue(0);
   const ragdollProgress = useSharedValue(0);
-  const ragdoll = useRagdoll(ORB_SIZE / 2);
+  const ragdoll = useRagdoll(MASCOT_SIZE / 2);
 
   useEffect(() => {
     chatProgress.value = withTiming(chatOpen ? 1 : 0, { duration: 460, easing: Easing.out(Easing.cubic) });
@@ -81,7 +81,7 @@ export function HomeScreen({
     ragdollProgress.value = withTiming(ragdoll.active ? 1 : 0, { duration: 300 });
   }, [ragdoll.active, ragdollProgress]);
 
-  // Horizontal swipes must drag the orb / scroll the chat, not flip pages.
+  // Horizontal swipes must drag the mascot / scroll the chat, not flip pages.
   useEffect(() => onSwipeLockChange(chatOpen || ragdoll.active), [chatOpen, ragdoll.active, onSwipeLockChange]);
 
   const { active: ragdollActive, reset: resetRagdoll } = ragdoll;
@@ -229,8 +229,8 @@ export function HomeScreen({
 
   // ── Animations ─────────────────────────────────────────────────────────
   const { x: ragX, y: ragY, spin, squash, squashVertical, stageH } = ragdoll;
-  const orbStyle = useAnimatedStyle(() => {
-    // The orb rests at the stage centre; in chat mode it floats up into a small head.
+  const mascotStyle = useAnimatedStyle(() => {
+    // The mascot rests at the stage centre; in chat mode it floats up into a small head.
     const chatScale = interpolate(chatProgress.value, [0, 1], [1, HEAD_SCALE]);
     const s = squash.value;
     const vertical = squashVertical.value === 1;
@@ -271,12 +271,12 @@ export function HomeScreen({
             keyboardOffset={keyboardOffset}
             onSuggestion={(s) => void send(s)}
           />
-          {/* Messages scroll under a solid band, like the header in iOS Messages, so they never collide with the orb head. */}
+          {/* Messages scroll under a solid band, like the header in iOS Messages, so they never collide with the mascot head. */}
           <View style={styles.chatHeader} pointerEvents="none" />
           <GlassIconButton icon="close" onPress={closeChat} label={t('endDialog')} style={styles.closeBtn} />
         </Animated.View>
 
-        {/* Equal flexible space above and below the orb slot keeps the orb exactly centred. */}
+        {/* Equal flexible space above and below the mascot slot keeps the mascot exactly centred. */}
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <View style={styles.heroTop} pointerEvents="box-none">
             <Animated.View style={[styles.bubble, heroFade]} pointerEvents={heroInteractive ? 'auto' : 'none'}>
@@ -284,7 +284,7 @@ export function HomeScreen({
               <View style={styles.bubbleTail} />
             </Animated.View>
           </View>
-          <View style={styles.orbSlot} pointerEvents="none" />
+          <View style={styles.mascotSlot} pointerEvents="none" />
           <View style={styles.heroBottom} pointerEvents="box-none">
             <Animated.View style={[styles.below, heroFade]} pointerEvents={heroInteractive ? 'auto' : 'none'}>
               <View style={styles.satietyRow}>
@@ -307,13 +307,15 @@ export function HomeScreen({
           </View>
         </View>
 
-        {/* The orb lives in its own full-stage layer so it can be thrown anywhere and still receive touches. */}
-        <View style={styles.orbLayer} pointerEvents="box-none">
-          <Animated.View style={orbStyle} {...ragdoll.panHandlers}>
-            <Orb
+        {/* The mascot lives in its own full-stage layer so it can be thrown anywhere and still receive touches. */}
+        <View style={styles.mascotLayer} pointerEvents="box-none">
+          <Animated.View style={mascotStyle} {...ragdoll.panHandlers}>
+            <Izyumchik
               mood={mascot.mood}
-              size={ORB_SIZE}
+              size={MASCOT_SIZE}
               thinking={streaming}
+              tumbling={ragdoll.active}
+              chatProgress={chatProgress}
               onPress={chatOpen ? undefined : ragdoll.registerTap}
               onLongPress={__DEV__ && heroInteractive ? cycleMoodPreview : undefined}
             />
@@ -364,9 +366,9 @@ export function HomeScreen({
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   heroTop: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 24 },
-  orbSlot: { height: ORB_SIZE },
+  mascotSlot: { height: MASCOT_SIZE },
   heroBottom: { flex: 1, justifyContent: 'flex-start', alignItems: 'center', paddingHorizontal: 24 },
-  orbLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  mascotLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   ragdollBar: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center', gap: 8 },
   ragdollHint: { color: colors.muted, fontSize: 12 },
   ragdollReset: {
@@ -379,7 +381,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 3,
     borderBottomColor: colors.borderStrong,
   },
-  // Clean white speech card with a crisp 2px outline and a small sharp tail pointing at the orb.
+  // Clean white speech card with a crisp 2px outline and a small sharp tail pointing at the mascot.
   bubble: {
     backgroundColor: '#FFFFFF',
     borderRadius: radius.lg,

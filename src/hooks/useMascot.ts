@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { getMascot, type MascotState } from '@/lib/mascot';
 import { useUserStore } from '@/store/userStore';
 
-/** Live orb state. Re-evaluated when the app returns to the foreground so a new day is picked up. */
+/** Live mascot state. Re-evaluated when the app returns to the foreground so a new day is picked up. */
 export function useMascot(): MascotState {
   const lastFedDate = useUserStore((s) => s.lastFedDate);
   const satiety = useUserStore((s) => s.satiety);

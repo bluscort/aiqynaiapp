@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, type LayoutChangeEvent } from 'react-native';
 import { useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
-/** Taps needed (in quick succession) to knock the orb out. */
+/** Taps needed (in quick succession) to knock the mascot out. */
 const KNOCKOUT_TAPS = 5;
 /** Max gap between taps before the counter resets, ms. */
 const TAP_WINDOW_MS = 1200;
@@ -13,17 +13,17 @@ const FLOOR_BOUNCE = 0.58;
 const WALL_BOUNCE = 0.62;
 const ROLL_FRICTION = 2.2; // per second, applied while touching the floor
 const AIR_DRAG = 0.12; // per second
-const REST_SPEED = 28; // px/s below which the orb settles
+const REST_SPEED = 28; // px/s below which the mascot settles
 const MAX_SPEED = 3600;
-/** Keeps the orb above the hint/reset bar at the bottom of the stage. */
+/** Keeps the mascot above the hint/reset bar at the bottom of the stage. */
 const FLOOR_INSET = 76;
 const MAX_SQUASH = 0.32;
 
 /**
- * Knockout ragdoll for the mascot orb: tap it five times and it drops, bounces around the stage,
- * and can be dragged and flung. A solid, bouncy sphere: it squashes on impact and springs back.
+ * Knockout ragdoll for the mascot: tap it five times and it drops, bounces around the stage,
+ * and can be dragged and flung. The mascot squashes on impact and springs back.
  *
- * `x`/`y` are offsets from the orb's resting position at the stage centre.
+ * `x`/`y` are offsets from the mascot's resting position at the stage centre.
  */
 export function useRagdoll(radius: number) {
   const x = useSharedValue(0);
@@ -157,7 +157,7 @@ export function useRagdoll(radius: number) {
     startLoop();
   }, [startLoop]);
 
-  /** Call on every tap of the orb; the fifth quick tap knocks it out. Does nothing once knocked out. */
+  /** Call on every tap of the mascot; the fifth quick tap knocks it out. Does nothing once knocked out. */
   const registerTap = useCallback(() => {
     if (activeRef.current) return;
     const now = Date.now();
@@ -173,7 +173,7 @@ export function useRagdoll(radius: number) {
     }
   }, [knockout, squash, squashVertical]);
 
-  /** Spring the orb back to the centre and leave ragdoll mode. */
+  /** Spring the mascot back to the centre and leave ragdoll mode. */
   const reset = useCallback(() => {
     stopLoop();
     vel.current = { x: 0, y: 0, spin: 0 };
@@ -205,7 +205,7 @@ export function useRagdoll(radius: number) {
   const panResponder = useMemo(
     () =>
       PanResponder.create({
-        // Only grab the gesture once it is clearly a drag, so plain taps still reach the orb's Pressable.
+        // Only grab the gesture once it is clearly a drag, so plain taps still reach the mascot's Pressable.
         onMoveShouldSetPanResponderCapture: (_, g) => activeRef.current && (Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6),
         onPanResponderTerminationRequest: () => false,
         onPanResponderGrant: () => {

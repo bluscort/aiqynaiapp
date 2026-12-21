@@ -20,7 +20,7 @@ async function ensurePermission(): Promise<boolean> {
   return requested.granted;
 }
 
-/** Schedules (or re-schedules) the daily "feed the orb" reminder. Returns false if permission is denied. */
+/** Schedules (or re-schedules) the daily "feed the mascot" reminder. Returns false if permission is denied. */
 export async function scheduleDailyReminder(hour: number, minute: number, lang: Lang): Promise<boolean> {
   if (!(await ensurePermission())) return false;
 

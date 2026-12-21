@@ -5,6 +5,10 @@ const ru = {
   pageArena: 'Арена',
 
   // Home
+  mascot_happy: 'Зайчик Изюмчик радуется',
+  mascot_hungry: 'Зайчик Изюмчик проголодался',
+  mascot_critical: 'Зайчик Изюмчик совсем устал',
+  mascot_thinking: 'Зайчик Изюмчик думает',
   bubbleNew: 'Привет, {name}! Я Aiqyn, твой AI-ментор. Ты готов покормить меня знаниями?',
   bubbleHappy: 'Ты готов покормить меня знаниями?',
   bubbleFull: 'Я сыт и полон энергии! Спроси меня о грантах или сразись в Арене.',
@@ -247,6 +251,10 @@ const kk: Record<StringKey, string> = {
   pageMatcher: 'Матчер',
   pageArena: 'Арена',
 
+  mascot_happy: 'Изюмчик қоян қуанып тұр',
+  mascot_hungry: 'Изюмчик қоянның қарны ашты',
+  mascot_critical: 'Изюмчик қоян қатты шаршады',
+  mascot_thinking: 'Изюмчик қоян ойланып тұр',
   bubbleNew: 'Сәлем, {name}! Мен Aiqyn — сенің AI-менторыңмын. Мені біліммен тамақтандыруға дайынсың ба?',
   bubbleHappy: 'Мені біліммен тамақтандыруға дайынсың ба?',
   bubbleFull: 'Тоқпын, күшім тасып тұр! Гранттар туралы сұра немесе Аренада жарыс.',
@@ -478,6 +486,10 @@ const en: Record<StringKey, string> = {
   pageMatcher: 'Matcher',
   pageArena: 'Arena',
 
+  mascot_happy: 'Izyumchik the bunny is happy',
+  mascot_hungry: 'Izyumchik the bunny is hungry',
+  mascot_critical: 'Izyumchik the bunny is exhausted',
+  mascot_thinking: 'Izyumchik the bunny is thinking',
   bubbleNew: "Hi, {name}! I'm Aiqyn, your AI mentor. Ready to feed me some knowledge?",
   bubbleHappy: 'Ready to feed me some knowledge?',
   bubbleFull: "I'm full and charged! Ask me about grants and universities or fight in the Arena.",

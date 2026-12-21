@@ -1,83 +1,44 @@
 #!/usr/bin/env node
-/**
- * Renders the app icon / splash / Android adaptive icon from the Aiqyn orb mascot
- * (same palette as src/components/Orb.tsx, "happy" look). No image libraries needed:
- * shapes are rasterised with 4×4 supersampling and written as PNG with node:zlib.
- *
- *   node scripts/make-icons.mjs
- *
- * Replace the generated files with designer artwork any time — app.json only points at
- * assets/icon.png, assets/splash-icon.png and assets/adaptive-icon.png.
- */
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+// Run with "node scripts/make-icons.mjs". Reuse the in-app drawing for every size.
+import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
+import { Resvg } from '@resvg/resvg-js';
+import art from '../src/components/izyumchik/artwork.js';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const out = resolve(root, 'assets');
-mkdirSync(out, { recursive: true });
+const size = 1024;
+const rotate = (drawing, angle, x, y) => `<g transform="rotate(${angle} ${x} ${y})">${drawing}</g>`;
+const portrait = rotate(
+  rotate(art.floppyEar, 4, 148, 112) + rotate(art.tallEar, 9, 216, 106)
+  + art.head + art.expressions.happy + art.nose + art.eyes,
+  -6, 200, 180,
+);
+const shoulders = rotate(art.paw, -22, 155, 246) + rotate(art.wave, 79, 240, 245) + art.body;
+const greeting = art.legs + art.paw + art.wave + art.body + portrait;
 
-const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-const BG = hex('#FAF9F6');
-const CORE = ['#93C5FD', '#2563EB', '#1E3A8A'].map(hex);
-const OUTLINE = hex('#1E3A8A');
-const lerp = (a, b, t) => a + (b - a) * t;
-const mix = (c1, c2, t) => c1.map((v, i) => lerp(v, c2[i], t));
-
-/** Radial gradient like the SVG: centre (38%, 32%), radius 78%, stops 0 / 0.55 / 1. */
-function coreColor(nx, ny) {
-  const d = Math.min(1, Math.hypot(nx - 0.38, ny - 0.32) / 0.78);
-  return d < 0.55 ? mix(CORE[0], CORE[1], d / 0.55) : mix(CORE[1], CORE[2], (d - 0.55) / 0.45);
+function sky(dark) {
+  const [top, bottom] = dark ? ['#344773', '#101627'] : ['#ECF5FF', '#A5CCFF'];
+  return `<defs><linearGradient id="sky" x1="0" x2="0.25" y1="0" y2="1">
+    <stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/>
+  </linearGradient></defs><rect x="38" y="-7" width="276" height="276" fill="url(#sky)"/>`;
 }
 
-/**
- * Colour of one sample. `scale` = orb diameter as a fraction of the canvas.
- * Returns [r, g, b, a] with a in 0..1 (a = 0 outside the orb when transparent).
- */
-function sample(x, y, size, scale, opaque) {
-  const r = (size * scale) / 2;
-  const c = size / 2;
-  const dx = x - c;
-  const dy = y - c;
-  const dist = Math.hypot(dx, dy);
-  const outline = Math.max(2, r * 0.035);
-  if (dist > r) return opaque ? [...BG, 1] : [0, 0, 0, 0];
-  // Position inside the orb's bounding box, 0..1 (matches the SVG gradient space).
-  const nx = (dx + r) / (2 * r);
-  const ny = (dy + r) / (2 * r);
-  let col = dist > r - outline ? OUTLINE : coreColor(nx, ny);
-  // Soft highlight ellipse at (37%, 28%), radii 17% × 9% of the orb, 40% white.
-  const ex = (nx - 0.37) / 0.17;
-  const ey = (ny - 0.28) / 0.09;
-  if (ex * ex + ey * ey <= 1) col = mix(col, [255, 255, 255], 0.4);
-  return [...col, 1];
+// Loose, pen-drawn glints in the space above the floppy ear.
+function glints(dark) {
+  return `<path fill="#FFD77D" stroke="${dark ? '#FFE6A5' : '#473225'}" stroke-width="2.6" stroke-linejoin="round"
+    d="M128 22 Q129 42 144 44 Q130 45 128 64 Q126 46 111 45 Q126 42 128 22Z"/>
+    <path fill="none" stroke="${dark ? '#F9FBFF' : '#345C9E'}" stroke-width="3.2" stroke-linecap="round"
+    d="M87 58 L88 71 M81 65 L94 64 M164 56 L164 65 M159 61 L169 60"/>`;
 }
 
-function render(size, scale, opaque) {
-  const SS = 4;
-  const px = Buffer.alloc(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      let r = 0, g = 0, b = 0, a = 0;
-      for (let sy = 0; sy < SS; sy++) {
-        for (let sx = 0; sx < SS; sx++) {
-          const [sr, sg, sb, sa] = sample(x + (sx + 0.5) / SS, y + (sy + 0.5) / SS, size, scale, opaque);
-          r += sr * sa;
-          g += sg * sa;
-          b += sb * sa;
-          a += sa;
-        }
-      }
-      const i = (y * size + x) * 4;
-      const n = SS * SS;
-      px[i] = a ? Math.round(r / a) : 0;
-      px[i + 1] = a ? Math.round(g / a) : 0;
-      px[i + 2] = a ? Math.round(b / a) : 0;
-      px[i + 3] = Math.round((a / n) * 255);
-    }
-  }
-  return px;
+function render(viewBox, layers) {
+  return new Resvg(`<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${viewBox}">
+    ${layers}
+  </svg>`, { font: { loadSystemFonts: false } }).render();
+}
+
+function save(name, bytes) {
+  writeFileSync(new URL(`../assets/${name}.png`, import.meta.url), bytes);
+  console.log(`assets/${name}.png (${size}×${size})`);
 }
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
@@ -128,16 +89,22 @@ function png(rgba, size, opaque) {
   ]);
 }
 
-const files = [
-  // iOS / App Store icon: opaque, orb fills ~64% of the tile.
-  { name: 'icon.png', size: 1024, scale: 0.64, opaque: true },
-  // Splash image: transparent, shown centred on the app background.
-  { name: 'splash-icon.png', size: 1024, scale: 0.9, opaque: false },
-  // Android adaptive foreground: keep the orb inside the 66% safe zone.
-  { name: 'adaptive-icon.png', size: 1024, scale: 0.5, opaque: false },
-];
-
-for (const f of files) {
-  writeFileSync(resolve(out, f.name), png(render(f.size, f.scale, f.opaque), f.size, f.opaque));
-  console.log(`assets/${f.name} (${f.size}×${f.size})`);
+for (const dark of [false, true]) {
+  const icon = render('38 -7 276 276', sky(dark) + glints(dark) + shoulders + portrait);
+  save(dark ? 'icon-dark' : 'icon', png(icon.pixels, size, true));
 }
+
+save('splash-icon', render('-8 -10 420 420', greeting).asPng());
+
+// The central 66 / 108 of an Android adaptive icon must contain the ears and face.
+const adaptive = render('-49 -97 450 450', glints(false) + shoulders + portrait);
+save('adaptive-icon', adaptive.asPng());
+
+// Themed launchers use only alpha. Knock out the ink to retain the facial features.
+const mask = adaptive.pixels;
+for (let i = 0; i < mask.length; i += 4) {
+  const lightness = mask[i] * 0.3 + mask[i + 1] * 0.6 + mask[i + 2] * 0.1;
+  mask[i + 3] = Math.max(0, Math.min(255, (lightness - mask[i + 3] * 0.21) * 1.35));
+  mask[i] = mask[i + 1] = mask[i + 2] = 255;
+}
+save('adaptive-monochrome', png(mask, size, false));

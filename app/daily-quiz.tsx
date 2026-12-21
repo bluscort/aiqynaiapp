@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Orb } from '@/components/Orb';
+import { Izyumchik } from '@/components/izyumchik';
 import { PrimaryButton } from '@/components/ui';
 import { useMascot } from '@/hooks/useMascot';
 import { useLang, useT } from '@/i18n';
@@ -72,7 +72,7 @@ export default function DailyQuiz() {
     return (
       <View style={[styles.root, styles.center, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
         <Animated.View entering={ZoomIn.duration(400)}>
-          <Orb mood={mascot.mood} size={170} />
+          <Izyumchik mood={mascot.mood} size={170} />
         </Animated.View>
         <Animated.View entering={FadeInDown.delay(150)} style={styles.resultBlock}>
           <Text style={styles.resultTitle}>{t('resultTitle', { c: result.correct, n: result.total })}</Text>
@@ -110,8 +110,8 @@ export default function DailyQuiz() {
       </View>
 
       <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
-        <View style={styles.orbRow}>
-          <Orb mood={hardcore ? 'critical' : correctSoFar >= 3 ? 'happy' : mascot.mood} size={72} />
+        <View style={styles.mascotRow}>
+          <Izyumchik mood={hardcore ? 'critical' : correctSoFar >= 3 ? 'happy' : mascot.mood} size={72} />
           <View style={styles.flex}>
             <Text style={styles.counter}>{t('questionOf', { i: index + 1, n: questions.length })}</Text>
             {hardcore && <Text style={styles.rule}>{t('reviveRule', { n: REVIVE_MIN_CORRECT })}</Text>}
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   progressRow: { flexDirection: 'row', gap: 6, paddingHorizontal: 16, marginTop: 10 },
   progressSeg: { flex: 1, height: 4, borderRadius: 2 },
   body: { paddingHorizontal: 16, paddingTop: 18, paddingBottom: 24 },
-  orbRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
+  mascotRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 14 },
   counter: { color: colors.muted, fontSize: 13, fontWeight: '600' },
   rule: { color: colors.red, fontSize: 12, marginTop: 3, lineHeight: 17 },
   question: { color: colors.text, fontSize: 20, lineHeight: 28, fontWeight: '700' },

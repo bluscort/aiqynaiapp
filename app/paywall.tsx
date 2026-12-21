@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Orb } from '@/components/Orb';
+import { Izyumchik } from '@/components/izyumchik';
 import { PrimaryButton } from '@/components/ui';
 import { PRIVACY_POLICY_URL } from '@/config';
 import { useT } from '@/i18n';
@@ -72,8 +72,8 @@ export default function Paywall() {
       </View>
 
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 24 }]}>
-        <Animated.View entering={ZoomIn.springify().damping(12)} style={styles.orb}>
-          <Orb mood="happy" size={120} />
+        <Animated.View entering={ZoomIn.springify().damping(12)} style={styles.mascot}>
+          <Izyumchik mood="happy" size={120} />
         </Animated.View>
         <Text style={styles.title}>{t('premiumTitle')}</Text>
         <Text style={styles.sub}>{t('premiumSub')}</Text>
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   header: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 16 },
   content: { paddingHorizontal: 20, alignItems: 'stretch' },
-  orb: { alignItems: 'center', marginTop: 4 },
+  mascot: { alignItems: 'center', marginTop: 4 },
   title: { color: colors.text, fontSize: 28, fontWeight: '900', textAlign: 'center', marginTop: 16 },
   sub: { color: colors.muted, fontSize: 15, textAlign: 'center', marginTop: 6 },
   perks: { gap: 12, marginTop: 24 },
