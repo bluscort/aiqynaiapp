@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ActionSheetIOS, Alert, Linking, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
+import { RewardCount } from '@/components/RewardCount';
 import { RadarChart } from '@/components/RadarChart';
 import { PRIVACY_POLICY_URL, SUPPORT_EMAIL } from '@/config';
 import { Card, Chip, Label, Segmented } from '@/components/ui';
@@ -109,7 +110,7 @@ export default function Profile() {
           <GlassPressable onPress={editPhoto} style={styles.avatarWrap} accessibilityRole="button" accessibilityLabel={t('photoTitle')}>
             <Avatar size={64} />
             <View style={styles.cameraBadge}>
-              <Ionicons name="camera" size={13} color="#fff" />
+              <Ionicons name="camera" size={13} color={colors.primaryText} />
             </View>
           </GlassPressable>
           <View style={styles.flex}>
@@ -126,11 +127,11 @@ export default function Profile() {
           {[
             { label: t('levelLabel'), value: levelFromXp(store.xp) },
             { label: t('totalXp'), value: store.xp },
-            { label: t('streakLabel'), value: `🔥 ${streak}` },
+            { label: t('streakLabel'), value: <RewardCount kind="streak" value={streak} size={16} /> },
             { label: t('battles'), value: battles },
           ].map((s) => (
             <Glass key={s.label} style={styles.statBox}>
-              <Text style={styles.statValue}>{s.value}</Text>
+              {typeof s.value === 'number' ? <Text style={styles.statValue}>{s.value}</Text> : s.value}
               <Text style={styles.statLabel} numberOfLines={1}>
                 {s.label}
               </Text>
@@ -152,7 +153,7 @@ export default function Profile() {
             <>
               <Text style={styles.muted}>{t('questionsLeft', { n: questionsLeft(todayKey()), free: FREE_DAILY_QUESTIONS })}</Text>
               <GlassPressable tone="primary" onPress={() => router.push('/paywall')} style={styles.premiumButton} accessibilityRole="button">
-                <Ionicons name="sparkles" size={18} color="#fff" />
+                <Ionicons name="sparkles" size={18} color={colors.primaryText} />
                 <Text style={styles.premiumButtonText}>{t('premiumTitle')}</Text>
               </GlassPressable>
             </>
@@ -389,7 +390,7 @@ const useStyles = themed(colors => StyleSheet.create({
     paddingVertical: 12,
     borderRadius: radius.md,
   },
-  premiumButtonText: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  premiumButtonText: { color: colors.primaryText, fontSize: 16, fontWeight: '800' },
   linkRow: { paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
   link: { color: colors.accent, fontSize: 15, fontWeight: '600' },
   timeLabel: { marginTop: 12, marginBottom: 8, fontSize: 13 },

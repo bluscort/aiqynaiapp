@@ -16,7 +16,8 @@ import type { Fighter } from '@/lib/duel';
 import { Izyumchik } from '../izyumchik';
 import { journeyFromXp } from '@/lib/progression';
 import { useUserStore } from '@/store/userStore';
-import { themed } from '@/theme';
+import { Glass } from '../Glass';
+import { themed, useColors } from '@/theme';
 import { Landscape } from './Landscape';
 
 function Corner({
@@ -64,6 +65,7 @@ function Corner({
 export const Ring = memo(function Ring({ winner = null, lobby = false }: { winner?: Fighter | null; lobby?: boolean }) {
   const { width, height } = useWindowDimensions();
   const styles = useStyles();
+  const c = useColors();
   const journey = journeyFromXp(useUserStore((s) => s.xp));
   const arenaHeight = Math.min(width * 0.61, Math.max(138, height * (lobby ? 0.29 : 0.25)));
   const size = Math.min(width * 0.4, arenaHeight * 0.75);
@@ -92,13 +94,13 @@ export const Ring = memo(function Ring({ winner = null, lobby = false }: { winne
   return (
     <View style={[styles.scene, { height: arenaHeight }]} pointerEvents="none">
       <Landscape id={journey.current.id} stage={journey.stage} arena />
+      <Glass style={styles.plinth} />
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 400 210" preserveAspectRatio="none">
-        <Ellipse cx="200" cy="181" rx="170" ry="23" fill="#C8874A" stroke="#855932" strokeWidth="2" />
-        <Ellipse cx="200" cy="175" rx="170" ry="23" fill="#FFEBB7" stroke="#855932" strokeWidth="2" />
-        <Ellipse cx="200" cy="175" rx="160" ry="18" fill="none" stroke="#D6A45F" strokeWidth="2" strokeDasharray="9 5" />
-        <Path d="M200 159 V193" stroke="#C58B4F" strokeWidth="2.5" strokeDasharray="4 4" />
+        <Ellipse cx="200" cy="176" rx="168" ry="22" stroke={c.borderStrong} strokeWidth="1.2" fill="none" />
+        <Ellipse cx="200" cy="175" rx="153" ry="17" fill="none" stroke={c.borderStrong} strokeWidth="1" strokeDasharray="6 5" />
+        <Path d="M200 158 V193" stroke={c.borderStrong} strokeWidth="1" strokeDasharray="4 4" />
         {[116, 284].map((cx) => (
-          <Ellipse key={cx} cx={cx} cy="177" rx="39" ry="6" fill="#DDB275" />
+          <Ellipse key={cx} cx={cx} cy="177" rx="39" ry="6" fill={c.tint} />
         ))}
       </Svg>
       <Corner side="user" winner={winner} time={time} size={size} gap={gap} />
@@ -109,15 +111,17 @@ export const Ring = memo(function Ring({ winner = null, lobby = false }: { winne
             <Svg width={72} height={72} viewBox="0 0 72 72">
               <Path
                 d="M34 2L41 20 60 9 53 27 71 35 52 41 63 60 42 53 35 70 27 51 7 62 18 41 1 32 21 26 11 9 30 20Z"
-                fill="#FFCE49"
-                stroke="#783A25"
+                fill={c.glass}
+                stroke={c.line}
                 strokeWidth="2.5"
               />
-              <Path d="M36 18L42 31 54 37 40 42 34 54 29 40 18 34 31 30Z" fill="white" />
+              <Path d="M36 18L42 31 54 37 40 42 34 54 29 40 18 34 31 30Z" fill={c.text} />
             </Svg>
           </Animated.View>
           <Animated.View style={[styles.reward, reward]}>
-            <Text style={styles.point}>+1</Text>
+            <Glass style={styles.gain}>
+              <Text style={styles.point}>+1</Text>
+            </Glass>
           </Animated.View>
         </>
       )}
@@ -125,20 +129,29 @@ export const Ring = memo(function Ring({ winner = null, lobby = false }: { winne
   );
 });
 
-const useStyles = themed((c) => StyleSheet.create({
-  scene: { alignItems: 'center', overflow: 'hidden', borderTopWidth: 2, borderColor: c.borderStrong },
-  corner: { position: 'absolute', bottom: '11%' },
-  burst: { position: 'absolute', top: '27%', zIndex: 3 },
-  reward: {
-    position: 'absolute',
-    top: '13%',
-    zIndex: 4,
-    backgroundColor: c.tint,
-    borderRadius: 20,
-    borderColor: c.text,
-    borderWidth: 2,
-    paddingHorizontal: 10,
-    paddingVertical: 2,
-  },
-  point: { color: c.text, fontSize: 22, fontWeight: '900' },
-}));
+const useStyles = themed((c) =>
+  StyleSheet.create({
+    scene: { alignItems: 'center', overflow: 'hidden' },
+    plinth: {
+      position: 'absolute',
+      width: '84%',
+      height: '21%',
+      bottom: '5.7%',
+      borderRadius: 80,
+      transform: [{ scaleY: 0.98 }],
+    },
+    corner: { position: 'absolute', bottom: '11%' },
+    burst: { position: 'absolute', top: '27%', zIndex: 3 },
+    reward: {
+      position: 'absolute',
+      top: '13%',
+      zIndex: 4,
+    },
+    gain: {
+      borderRadius: 20,
+      paddingHorizontal: 10,
+      paddingVertical: 2,
+    },
+    point: { color: c.text, fontSize: 22, fontWeight: '900' },
+  }),
+);

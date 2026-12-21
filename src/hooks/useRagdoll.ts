@@ -1,11 +1,43 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { grab, toss, trackToss, newGame, throwVelocity, type TouchSample, type CatchGame } from '@/lib/catchGame';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, type LayoutChangeEvent } from 'react-native';
 import { useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 import { advance, clamp, confine, flex, jolt, newPlush, relaxed } from '@/lib/plush';
 
+const RECORD_KEY = 'izyumchik.catch.best';
+
+export type Ragdoll = ReturnType<typeof useRagdoll>;
+
 /** Grab immediately or tap five times to knock the toy off its feet. */
 export function useRagdoll(size: number) {
+  const game = useRef(newGame);
+  const [round, setRound] = useState(newGame);
+  const [best, setBest] = useState(0);
+  const record = useRef(0);
+  useEffect(() => {
+    void AsyncStorage.getItem(RECORD_KEY)
+      .then((stored) => {
+        if (Number(stored) > record.current) {
+          record.current = Number(stored);
+          setBest(record.current);
+        }
+      })
+      .catch(() => {});
+  }, []);
+  const update = useCallback((next: CatchGame) => {
+    if (next === game.current) return;
+    game.current = next;
+    setRound(next);
+    if (next.score > record.current) {
+      setBest(next.score);
+      record.current = next.score;
+      void AsyncStorage.setItem(RECORD_KEY, String(next.score)).catch(() => {});
+    }
+  }, []);
+  const chatProgress = useSharedValue(0);
+  const originY = useSharedValue(0);
   const x = useSharedValue(0);
   const y = useSharedValue(0);
   const spin = useSharedValue(0);
@@ -15,12 +47,19 @@ export function useRagdoll(size: number) {
   const stageH = useSharedValue(0);
   const [active, setActive] = useState(false);
   const playing = useRef(false);
-  const stage = useRef({ w: 0, h: 0 });
+  const stage = useRef({ w: 0, h: 0, top: 0, content: 0 });
   const toy = useRef(newPlush());
   const taps = useRef({ count: 0, last: 0 });
-  const drag = useRef<{ x: number; y: number; last: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; last: number; samples: TouchSample[] } | null>(null);
   const frame = useRef<number | null>(null);
   const lastImpact = useRef(0);
+
+  const startGame = useCallback(() => {
+    playing.current = true;
+    setActive(true);
+    taps.current.count = 0;
+    void Haptics.selectionAsync();
+  }, []);
 
   const publish = useCallback(() => {
     const p = toy.current;
@@ -55,11 +94,12 @@ export function useRagdoll(size: number) {
             p.vy *= Math.exp(-24 * tick);
           }
           p.spin += (clamp(p.vx / 2400, 0.62) - p.spin) * 9 * tick;
-          flex(p, tick);
+          flex(p, tick, true);
           confine(p, w, h, size);
           continue;
         }
         const result = advance(p, tick, w, h, size);
+        update(trackToss(game.current, p.y, result.wall, result.floor));
         resting = result.resting;
         if (result.speed > 180 && time - lastImpact.current > 70) {
           lastImpact.current = time;
@@ -74,7 +114,7 @@ export function useRagdoll(size: number) {
       frame.current = resting ? null : requestAnimationFrame(step);
     };
     frame.current = requestAnimationFrame(step);
-  }, [publish, size, squash, squashVertical]);
+  }, [publish, size, squash, squashVertical, update]);
 
   const registerTap = useCallback(() => {
     const now = Date.now();
@@ -95,12 +135,15 @@ export function useRagdoll(size: number) {
     p.vy = -740;
     p.omega = p.vx / 95;
     jolt(p, p.vx, p.vy);
+    update(toss(newGame, p.y, p.vy));
     startLoop();
-  }, [squash, squashVertical, startLoop]);
+  }, [squash, squashVertical, startLoop, update]);
 
   const reset = useCallback(() => {
     stopLoop();
     toy.current = newPlush();
+    toy.current.originY = originY.value;
+    update(newGame);
     taps.current.count = 0;
     drag.current = null;
     const cfg = { damping: 16, stiffness: 185 };
@@ -112,23 +155,37 @@ export function useRagdoll(size: number) {
     joints.value = withSpring(relaxed, cfg);
     playing.current = false;
     setActive(false);
-  }, [spin, squash, stopLoop, x, y, joints]);
+  }, [spin, squash, stopLoop, x, y, joints, originY, update]);
 
-  const onStageLayout = useCallback(
-    (e: LayoutChangeEvent) => {
-      const { width, height } = e.nativeEvent.layout;
-      stage.current = { w: width, h: height };
-      stageH.value = height;
-      if (playing.current) startLoop();
+  // The resting pose belongs to the home scene. Collision bounds belong to the window.
+  const layout = useCallback(
+    (part: 'root' | 'pager' | 'home', e: LayoutChangeEvent) => {
+      const box = e.nativeEvent.layout;
+      const field = stage.current;
+      if (part === 'root') {
+        field.w = box.width;
+        field.h = box.height;
+      }
+      if (part === 'pager') field.top = box.y;
+      if (part === 'home') {
+        field.content = box.height;
+        stageH.value = box.height;
+      }
+      originY.value = field.top + (field.content - field.h) / 2;
+      toy.current.originY = originY.value;
+      if (playing.current && game.current.phase !== 'ready') startLoop();
     },
-    [stageH, startLoop],
+    [originY, stageH, startLoop],
   );
 
   const panResponder = useMemo(() => {
     const release = () => {
       if (!drag.current) return;
       const p = toy.current;
-      if (Date.now() - drag.current.last > 90) p.vx = p.vy = 0;
+      const v = throwVelocity(drag.current.samples, Date.now());
+      p.vx = v.vx;
+      p.vy = v.vy;
+      update(toss(game.current, p.y, p.vy));
       p.omega = clamp((p.vx + p.vy * 0.28) / 130, 14);
       drag.current = null;
       startLoop();
@@ -140,11 +197,17 @@ export function useRagdoll(size: number) {
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         const p = toy.current;
+        const caught = grab(game.current);
+        if (caught.score > game.current.score) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        update(caught);
         playing.current = true;
         setActive(true);
         taps.current.count = 0;
-        drag.current = { x: p.x, y: p.y, last: Date.now() };
+        drag.current = { x: p.x, y: p.y, last: Date.now(), samples: [{ x: 0, y: 0, time: Date.now() }] };
         jolt(p, -p.vx, -p.vy);
+        p.speeds.tall += 285;
+        p.speeds.paw -= 160;
+        p.speeds.arm += 250;
         p.vx = p.vy = p.omega = 0;
         p.spin = Math.atan2(Math.sin(p.spin), Math.cos(p.spin));
         void Haptics.selectionAsync();
@@ -160,6 +223,8 @@ export function useRagdoll(size: number) {
         p.vx = vx;
         p.vy = vy;
         grab.last = Date.now();
+        grab.samples.push({ x: g.dx, y: g.dy, time: grab.last });
+        while (grab.samples.length > 2 && grab.samples[0]!.time < grab.last - 120) grab.samples.shift();
         p.x = grab.x + g.dx;
         p.y = grab.y + g.dy;
         confine(p, stage.current.w, stage.current.h, size);
@@ -168,9 +233,10 @@ export function useRagdoll(size: number) {
       onPanResponderRelease: release,
       onPanResponderTerminate: release,
     });
-  }, [size, startLoop, publish]);
+  }, [size, startLoop, publish, update]);
 
   return {
+    startGame,
     active,
     x,
     y,
@@ -181,7 +247,12 @@ export function useRagdoll(size: number) {
     stageH,
     registerTap,
     reset,
-    onStageLayout,
+    layout,
+    size,
+    originY,
+    chatProgress,
+    round,
+    best,
     panHandlers: panResponder.panHandlers,
   };
 }

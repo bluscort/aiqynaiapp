@@ -1,9 +1,11 @@
+import { Glass, GlassPressable } from '@/components/Glass';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/Avatar';
+import { RewardCount } from '@/components/RewardCount';
 import { Ring } from '@/components/story/Ring';
 import { QuestButton } from '@/components/story/QuestButton';
 import { BATTLE_MS, planRound, startDuel, stepDuel, type Duel } from '@/lib/duel';
@@ -13,7 +15,7 @@ import { useLang, useT, type StringKey } from '@/i18n';
 import { initials } from '@/lib/format';
 import { fetchBoard, isBoardAvailable, leaveBoard, reportRow, syncBoard, type Board, type BoardRow } from '@/lib/leaderboard';
 import { buildBattleQuiz } from '@/lib/quiz';
-import { useUserStore, type DuelOutcome } from '@/store/userStore';
+import { DUEL_REWARDS, useUserStore, type DuelOutcome } from '@/store/userStore';
 import { radius, themed, useColors } from '@/theme';
 
 function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => void }) {
@@ -74,6 +76,9 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
           <Text style={styles.lobbyTitle}>{t(outcome ? title[outcome] : 'battleTitle')}</Text>
           {duel && <Text style={styles.resultScore}>{duel.scores.user} : {duel.scores.bot}</Text>}
           <Text style={styles.lobbyText}>{t(outcome ? reward[outcome] : 'battleRules')}</Text>
+          {outcome && DUEL_REWARDS[outcome].coins > 0 && (
+            <RewardCount kind="stars" earned value={DUEL_REWARDS[outcome].coins} size={16} />
+          )}
         </Animated.View>
         <Ring lobby />
         <View style={styles.lobbyActions}>
@@ -103,25 +108,25 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
   return (
     <View style={styles.play}>
       <View style={styles.scoreboard}>
-        <View style={[styles.side, styles.player]}>
+        <Glass style={styles.side}>
           <Text style={styles.sideLabel} numberOfLines={1}>{t('you')}</Text>
           <Text style={styles.sideScore}>{duel.scores.user}</Text>
-        </View>
-        <View style={styles.timer}>
+        </Glass>
+        <Glass style={styles.timer} tone="selected">
           <Text style={[styles.timerText, remainingMs < 10000 && { color: c.red }]}>{Math.ceil(remainingMs / 1000)}</Text>
-        </View>
-        <View style={[styles.side, styles.rival]}>
+        </Glass>
+        <Glass style={styles.side}>
           <Text style={styles.sideScore}>{duel.scores.bot}</Text>
           <Text style={styles.sideLabel} numberOfLines={1}>{t('bot')}</Text>
-        </View>
+        </Glass>
       </View>
       <View style={styles.timeTrack}>
         <View style={[styles.timeFill, { width: `${remainingMs / BATTLE_MS * 100}%` }]} />
       </View>
       <ScrollView key={index} contentContainerStyle={styles.sheet} showsVerticalScrollIndicator={false}>
         <Text style={styles.meta}>{t('questionShort', { i: index + 1, n: questions.length })}</Text>
-        <Animated.View entering={FadeIn.duration(150)} style={styles.questionCard}>
-          <Text style={styles.questionText}>{text.q}</Text>
+        <Animated.View entering={FadeIn.duration(150)} style={{flexGrow: 1}}><Glass style={styles.questionCard}>
+          <Text style={styles.questionText}>{text.q}</Text></Glass>
         </Animated.View>
         <View style={styles.tiles}>
           {text.options.map((option, i) => {
@@ -129,7 +134,7 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
             const correct = revealed && i === q.answer;
             const wrong = selected === i && i !== q.answer;
             return (
-              <Pressable
+              <GlassPressable
                 key={i}
                 accessibilityRole="button"
                 disabled={selected !== null || revealed}
@@ -147,7 +152,7 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
                   {(correct || wrong) && <Text style={[styles.tileMark, { color: correct ? c.green : c.red }]}>{correct ? '✓' : '✗'}</Text>}
                 </View>
                 <Text style={styles.tileText}>{option}</Text>
-              </Pressable>
+              </GlassPressable>
             );
           })}
         </View>
@@ -284,9 +289,9 @@ function League() {
                 </View>
                 <Text style={styles.rowXp}>{r.xp.toLocaleString('ru-RU')} XP</Text>
                 {!me && (
-                  <Pressable onPress={() => report(r)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('boardReport')}>
+                  <GlassPressable onPress={() => report(r)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('boardReport')}>
                     <Ionicons name="flag-outline" size={16} color={c.faint} />
-                  </Pressable>
+                  </GlassPressable>
                 )}
               </View>
             );
@@ -301,9 +306,9 @@ function League() {
         </Text>
       )}
       {joined && (
-        <Pressable onPress={leave} style={styles.boardLeave} accessibilityRole="button">
+        <GlassPressable onPress={leave} style={styles.boardLeave} accessibilityRole="button">
           <Text style={styles.boardLeaveText}>{t('boardLeave')}</Text>
-        </Pressable>
+        </GlassPressable>
       )}
     </ScrollView>
   );
@@ -362,28 +367,26 @@ const useStyles = themed((c) => StyleSheet.create({
   lobbyIntro: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingVertical: 14, gap: 7 },
   lobbyTitle: { color: c.text, fontSize: 27, fontWeight: '900', textAlign: 'center' },
   lobbyText: { color: c.text, fontSize: 15, fontWeight: '600', textAlign: 'center', lineHeight: 21, maxWidth: 340 },
-  lobbyActions: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 17, gap: 10, backgroundColor: c.bg, borderTopWidth: 2, borderColor: c.borderStrong },
-  lobbyReward: { color: c.green, fontSize: 15, fontWeight: '800' },
-  record: { color: c.borderStrong, fontSize: 13, textAlign: 'center', fontWeight: '600' },
+  lobbyActions: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 17, gap: 10, backgroundColor: c.bg, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+  lobbyReward: { color: c.muted, fontSize: 15, fontWeight: '800' },
+  record: { color: c.muted, fontSize: 13, textAlign: 'center', fontWeight: '600' },
   resultScore: { color: c.text, fontSize: 32, fontWeight: '900', fontVariant: ['tabular-nums'] },
   play: { flex: 1, backgroundColor: c.bg },
   scoreboard: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, paddingVertical: 8, gap: 7, backgroundColor: c.bg },
-  side: { flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderColor: c.borderStrong, borderWidth: 2, borderBottomWidth: 4, borderRadius: 17, paddingHorizontal: 13, height: 45 },
-  player: { backgroundColor: c.surface },
-  rival: { backgroundColor: c.surface2 },
+  side: { flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderRadius: 17, paddingHorizontal: 13, height: 45 },
   sideLabel: { color: c.text, fontSize: 14, fontWeight: '800', flexShrink: 1 },
   sideScore: { color: c.text, fontSize: 23, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  timer: { width: 52, height: 52, borderRadius: 28, borderWidth: 2, borderColor: c.borderStrong, borderBottomWidth: 4, backgroundColor: c.tint, alignItems: 'center', justifyContent: 'center' },
+  timer: { width: 52, height: 52, borderRadius: 28,  alignItems: 'center', justifyContent: 'center' },
   timerText: { color: c.text, fontSize: 20, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  timeTrack: { height: 7, backgroundColor: c.surface, borderColor: c.borderStrong, borderTopWidth: 1.5, borderBottomWidth: 1.5 },
-  timeFill: { height: '100%', backgroundColor: c.green },
+  timeTrack: { height: 3, marginHorizontal: 16, borderRadius: 2, overflow: 'hidden', backgroundColor: c.border },
+  timeFill: { height: '100%', backgroundColor: c.accent },
   sheet: { paddingHorizontal: 15, paddingVertical: 10, gap: 9, flexGrow: 1 },
-  meta: { color: c.borderStrong, fontSize: 13, fontWeight: '800', textAlign: 'center' },
-  questionCard: { paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.lg, backgroundColor: c.surface, borderWidth: 2, borderColor: c.borderStrong, borderBottomWidth: 4, minHeight: 75, justifyContent: 'center', flexGrow: 1 },
+  meta: { color: c.muted, fontSize: 13, fontWeight: '800', textAlign: 'center' },
+  questionCard: { paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.lg, minHeight: 75, justifyContent: 'center', flexGrow: 1 },
   questionText: { color: c.text, fontSize: 17, lineHeight: 23, fontWeight: '700', textAlign: 'center' },
   botStatus: { color: c.text, fontSize: 14, fontWeight: '800', textAlign: 'center', paddingHorizontal: 12, paddingVertical: 9 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, flexGrow: 2, alignContent: 'stretch' },
-  tile: { width: '46%', flexGrow: 1, minHeight: 76, borderRadius: radius.md, padding: 10, gap: 5, justifyContent: 'center', backgroundColor: c.surface, borderWidth: 2, borderColor: c.borderStrong, borderBottomWidth: 4 },
+  tile: { width: '46%', flexGrow: 1, minHeight: 76, borderRadius: radius.md, padding: 10, gap: 5, justifyContent: 'center', borderWidth: 1.5, borderColor: 'transparent' },
   tilePressed: { backgroundColor: c.surface2, transform: [{ translateY: 2 }] },
   tileCorrect: { borderColor: c.correct.border, backgroundColor: c.correct.bg },
   tileWrong: { borderColor: c.wrong.border, backgroundColor: c.wrong.bg },

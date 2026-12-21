@@ -1,4 +1,4 @@
-import { Glass, GlassPressable } from '@/components/Glass';
+import { Glass, GlassIconButton, GlassPressable } from '@/components/Glass';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, StyleSheet, Text, View, useWindowDimensions, type TextInputInstance } from 'react-native';
@@ -7,7 +7,6 @@ import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTi
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatInput } from '@/components/ChatInput';
 import { ChatThread, type ChatMessage } from '@/components/ChatThread';
-import { Izyumchik } from '@/components/izyumchik';
 import { QuestButton } from '@/components/story/QuestButton';
 import { Landscape } from '@/components/story/Landscape';
 import { JourneyMap } from '@/components/story/JourneyMap';
@@ -16,7 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { getCombo } from '@/data/combos';
 import { resolveTarget } from '@/data/target';
 import { useMascot } from '@/hooks/useMascot';
-import { useRagdoll } from '@/hooks/useRagdoll';
+import type { Ragdoll } from '@/hooks/useRagdoll';
 import { useVoiceInput, type VoiceError } from '@/hooks/useVoiceInput';
 import { useLang, useT, type StringKey } from '@/i18n';
 import { isAIConfigured, isAbortError, streamChat, type ChatTurn } from '@/lib/ai';
@@ -24,31 +23,28 @@ import { ensureAIConsent } from '@/lib/consent';
 import { todayKey } from '@/lib/date';
 import { FREE_DAILY_QUESTIONS, questionsLeft } from '@/lib/subscription';
 import { universityFacts } from '@/lib/uniKnowledge';
-import type { Mood } from '@/lib/mascot';
 import { useUserStore } from '@/store/userStore';
 import { themed, useColors } from '@/theme';
 
-
-/** Vertical centre of the floating mascot head in chat mode. */
-const HEAD_CENTER_Y = 30;
 const CHAT_TOP_INSET = 64;
 /** Space between the top of the keyboard and the message field. */
 const KEYBOARD_GAP = 10;
-const MOOD_CYCLE: (Mood | null)[] = ['happy', 'hungry', 'critical', null];
 
 let msgSeq = 0;
 const newId = () => `m${Date.now().toString(36)}${(msgSeq++).toString(36)}`;
 
 export function HomeScreen({
   journey,
-  onSwipeLockChange,
-  onGrab,
+  ragdoll,
+  onChatChange,
+  onThinkingChange,
   autoAsk,
   autoFocus,
 }: {
   journey: Journey;
-  onSwipeLockChange: (locked: boolean, chat: boolean) => void;
-  onGrab: (held: boolean) => void;
+  ragdoll: Ragdoll;
+  onChatChange: (open: boolean) => void;
+  onThinkingChange: (thinking: boolean) => void;
   autoAsk?: string;
   /** Screenshot mode: open the keyboard after the auto question. */
   autoFocus?: boolean;
@@ -57,10 +53,10 @@ export function HomeScreen({
   const lang = useLang();
   const mascot = useMascot();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
   const available = height - insets.top - insets.bottom;
   const compact = available < 700;
-  const mascotSize = Math.min(196, Math.round(width * 0.47), Math.max(118, available - 490));
+  const { size: mascotSize, chatProgress, round, best } = ragdoll;
   const colors = useColors();
   const styles = useStyles();
   // While chatting, the only thing below the composer is the home-indicator spacer (see app/index.tsx);
@@ -68,11 +64,13 @@ export function HomeScreen({
   const keyboardOffset = insets.bottom - KEYBOARD_GAP;
   const name = useUserStore((s) => s.name);
   const grade = useUserStore((s) => s.grade);
-  const uni = resolveTarget(useUserStore((s) => s.targetUniId), lang);
+  const uni = resolveTarget(
+    useUserStore((s) => s.targetUniId),
+    lang,
+  );
   const combo = getCombo(useUserStore((s) => s.combo));
   const lastFedDate = useUserStore((s) => s.lastFedDate);
   const moodPreview = useUserStore((s) => s.moodPreview);
-  const setMoodPreview = useUserStore((s) => s.setMoodPreview);
 
   const [chatOpen, setChatOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -82,9 +80,7 @@ export function HomeScreen({
   const abortRef = useRef<AbortController | null>(null);
   const inputRef = useRef<TextInputInstance>(null);
 
-  const chatProgress = useSharedValue(0);
   const ragdollProgress = useSharedValue(0);
-  const ragdoll = useRagdoll(mascotSize);
 
   useEffect(() => {
     chatProgress.value = withTiming(chatOpen ? 1 : 0, { duration: 460, easing: Easing.out(Easing.cubic) });
@@ -94,8 +90,8 @@ export function HomeScreen({
     ragdollProgress.value = withTiming(ragdoll.active ? 1 : 0, { duration: 300 });
   }, [ragdoll.active, ragdollProgress]);
 
-  // Horizontal swipes must drag the mascot / scroll the chat, not flip pages.
-  useEffect(() => onSwipeLockChange(chatOpen || ragdoll.active, chatOpen), [chatOpen, ragdoll.active, onSwipeLockChange]);
+  useEffect(() => onChatChange(chatOpen), [chatOpen, onChatChange]);
+  useEffect(() => onThinkingChange(streaming), [streaming, onThinkingChange]);
 
   const { active: ragdollActive, reset: resetRagdoll } = ragdoll;
   const openChat = useCallback(() => {
@@ -165,14 +161,11 @@ export function HomeScreen({
           },
           signal: controller.signal,
           offline: !allowed,
-          onToken: (token) =>
-            setMessages((prev) => prev.map((m) => (m.id === botId ? { ...m, text: m.text + token } : m))),
+          onToken: (token) => setMessages((prev) => prev.map((m) => (m.id === botId ? { ...m, text: m.text + token } : m))),
         });
       } catch (e) {
         if (!isAbortError(e)) {
-          setMessages((prev) =>
-            prev.map((m) => (m.id === botId ? { ...m, text: m.text || t('chatError'), error: !m.text } : m)),
-          );
+          setMessages((prev) => prev.map((m) => (m.id === botId ? { ...m, text: m.text || t('chatError'), error: !m.text } : m)));
         }
       } finally {
         setMessages((prev) => prev.map((m) => (m.id === botId ? { ...m, pending: false } : m)));
@@ -205,7 +198,11 @@ export function HomeScreen({
   const onVoiceText = useCallback((text: string) => void send(text), [send]);
   const onVoiceError = useCallback(
     (e: VoiceError) => {
-      const key: Record<VoiceError, StringKey> = { unavailable: 'voiceUnavailable', denied: 'voiceDenied', failed: 'voiceFailed' };
+      const key: Record<VoiceError, StringKey> = {
+        unavailable: 'voiceUnavailable',
+        denied: 'voiceDenied',
+        failed: 'voiceFailed',
+      };
       setNotice(t(key[e]));
     },
     [t],
@@ -235,28 +232,6 @@ export function HomeScreen({
     cta = t('ctaReady');
   }
 
-  const cycleMoodPreview = () => {
-    const i = MOOD_CYCLE.indexOf(moodPreview);
-    setMoodPreview(MOOD_CYCLE[(i + 1) % MOOD_CYCLE.length] ?? null);
-  };
-
-  // ── Animations ─────────────────────────────────────────────────────────
-  const { x: ragX, y: ragY, spin, squash, squashVertical, stageH } = ragdoll;
-  const mascotStyle = useAnimatedStyle(() => {
-    // The mascot rests at the stage centre; in chat mode it floats up into a small head.
-    const chatScale = interpolate(chatProgress.value, [0, 1], [1, 55 / mascotSize]);
-    const s = squash.value;
-    const vertical = squashVertical.value === 1;
-    return {
-      transform: [
-        { translateX: ragX.value },
-        { translateY: ragY.value + chatProgress.value * (HEAD_CENTER_Y - stageH.value / 2) },
-        { scaleX: chatScale * (vertical ? 1 + s * 0.6 : 1 - s) },
-        { scaleY: chatScale * (vertical ? 1 - s : 1 + s * 0.6) },
-        { rotate: `${spin.value}rad` },
-      ],
-    };
-  });
   const heroFade = useAnimatedStyle(() => {
     const hidden = Math.max(chatProgress.value, ragdollProgress.value);
     return {
@@ -270,39 +245,50 @@ export function HomeScreen({
   }));
   const heroInteractive = !chatOpen && !ragdoll.active;
   const chatLayer = useAnimatedStyle(() => ({
-    opacity: interpolate(chatProgress.value, [0.2, 1], [0, 1], 'clamp'),
     transform: [{ translateY: (1 - chatProgress.value) * 60 }],
   }));
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.bg }]}>
-      <View style={styles.flex} onLayout={ragdoll.onStageLayout}>
+      <View style={styles.flex} onLayout={(e) => ragdoll.layout('home', e)}>
         <Landscape id={journey.current.id} stage={journey.stage} />
         {heroInteractive && (
           <View style={styles.journey} pointerEvents="box-none">
-            <JourneyMap journey={journey} />
+            <GlassIconButton icon="game-controller-outline" label={t('catchGame')} onPress={ragdoll.startGame} />
+            <View style={styles.flex} pointerEvents="box-none">
+              <JourneyMap journey={journey} />
+            </View>
           </View>
         )}
-        <Animated.View style={[StyleSheet.absoluteFill, chatLayer]} pointerEvents={chatOpen ? 'auto' : 'none'}>
-          <View style={styles.chatWash} pointerEvents="none" />
-          <ChatThread
-            messages={messages}
-            topInset={CHAT_TOP_INSET}
-            keyboardOffset={keyboardOffset}
-            onSuggestion={(s) => void send(s)}
-          />
-          {/* Messages scroll under a solid band, like the header in iOS Messages, so they never collide with the mascot head. */}
-          <View style={[styles.chatHeader, { backgroundColor: colors.bg }]} pointerEvents="none" />
-          <GlassPressable onPress={closeChat} accessibilityRole="button" accessibilityLabel={t('endDialog')} hitSlop={8} style={styles.closeBtn}>
-            <Ionicons name="close" size={23} color={colors.text} />
-          </GlassPressable>
-        </Animated.View>
+        {chatOpen && (
+          <Animated.View style={[StyleSheet.absoluteFill, chatLayer]}>
+            <View style={styles.chatWash} pointerEvents="none" />
+            <ChatThread
+              messages={messages}
+              topInset={CHAT_TOP_INSET}
+              keyboardOffset={keyboardOffset}
+              onSuggestion={(s) => void send(s)}
+            />
+            {/* Messages scroll under a solid band, like the header in iOS Messages, so they never collide with the mascot head. */}
+            <View style={[styles.chatHeader, { backgroundColor: colors.bg }]} pointerEvents="none" />
+            <GlassPressable
+              onPress={closeChat}
+              accessibilityRole="button"
+              accessibilityLabel={t('endDialog')}
+              hitSlop={8}
+              style={styles.closeBtn}
+            >
+              <Ionicons name="close" size={23} color={colors.text} />
+            </GlassPressable>
+          </Animated.View>
+        )}
 
         {/* Equal flexible space above and below the mascot slot keeps the mascot exactly centred. */}
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <View style={styles.heroTop} pointerEvents="box-none">
             <Animated.View style={heroFade} pointerEvents={heroInteractive ? 'auto' : 'none'}>
-              <Glass style={[styles.bubble, compact && styles.compactBubble]}><Text style={[styles.bubbleText, compact && styles.compactText]}>{bubble}</Text>
+              <Glass style={[styles.bubble, compact && styles.compactBubble]}>
+                <Text style={[styles.bubbleText, compact && styles.compactText]}>{bubble}</Text>
               </Glass>
             </Animated.View>
           </View>
@@ -314,10 +300,15 @@ export function HomeScreen({
                 <View style={styles.satietyTrack}>
                   {[0, 20, 40, 60, 80].map((start) => (
                     <View key={start} style={styles.segment}>
-                      <View style={[styles.satietyFill, {
-                        width: `${Math.max(0, Math.min(100, (mascot.satiety - start) * 5))}%`,
-                        backgroundColor: colors.accent,
-                      }]} />
+                      <View
+                        style={[
+                          styles.satietyFill,
+                          {
+                            width: `${Math.max(0, Math.min(100, (mascot.satiety - start) * 5))}%`,
+                            backgroundColor: colors.accent,
+                          },
+                        ]}
+                      />
                     </View>
                   ))}
                 </View>
@@ -329,33 +320,28 @@ export function HomeScreen({
           </View>
         </View>
 
-        {/* The mascot lives in its own full-stage layer so it can be thrown anywhere and still receive touches. */}
-        <View style={styles.mascotLayer} pointerEvents="box-none">
-          <Animated.View
-            style={mascotStyle}
-            {...(!chatOpen && ragdoll.panHandlers)}
-            onTouchStart={() => onGrab(true)}
-            onTouchEnd={() => onGrab(false)}
-            onTouchCancel={() => onGrab(false)}
-          >
-            <Izyumchik
-              mood={mascot.mood}
-              size={mascotSize}
-              thinking={streaming}
-              tumbling={ragdoll.active}
-              joints={ragdoll.joints}
-              chatProgress={chatProgress}
-              onPress={chatOpen ? undefined : ragdoll.registerTap}
-              onLongPress={__DEV__ && heroInteractive ? cycleMoodPreview : undefined}
-            />
-          </Animated.View>
-        </View>
-
         {ragdoll.active && (
           <Animated.View style={[styles.ragdollBar, ragdollBar]} pointerEvents="box-none">
-            <Glass style={styles.hint}><Text style={styles.ragdollHint}>{t('ragdollHint')}</Text></Glass>
-            <GlassPressable onPress={ragdoll.reset} tone="primary" style={styles.ragdollReset} hitSlop={8} accessibilityRole="button">
-              <Text style={styles.endText}>{t('ragdollReset')}</Text>
+            <Glass style={styles.hint} pointerEvents="none">
+              <Text style={styles.ragdollHint} accessibilityLiveRegion="polite">
+                {round.miss
+                  ? t(round.miss === 'wall' ? 'catchWall' : 'catchFloor')
+                  : round.phase === 'ready'
+                    ? t('catchGame')
+                    : round.phase === 'held'
+                      ? t('catchThrow')
+                      : t('catchNow')}
+              </Text>
+              {round.phase === 'ready' && <Text style={styles.record}>{t('catchRules')}</Text>}
+              <Text style={styles.record}>{t('catchScore', { n: round.score, best })}</Text>
+            </Glass>
+            <GlassPressable
+              onPress={ragdoll.reset}
+              style={styles.ragdollReset}
+              hitSlop={7}
+              accessibilityLabel={t('ragdollReset')}
+            >
+              <Ionicons name="close" size={21} color={colors.text} />
             </GlassPressable>
           </Animated.View>
         )}
@@ -363,59 +349,75 @@ export function HomeScreen({
 
       {/* The composer rides on top of the keyboard (and follows it during interactive dismiss), like iOS Messages. */}
       <KeyboardStickyView offset={{ closed: 0, opened: keyboardOffset }}>
-      {(notice || voice.state !== 'idle') && (
-        <Text style={styles.notice}>
-          {voice.state === 'recording' ? t('listening') : voice.state === 'transcribing' ? t('transcribing') : notice}
-        </Text>
-      )}
-      <ChatInput
-        ref={inputRef}
-        value={input}
-        onChangeText={setInput}
-        onFocus={openChat}
-        onSend={() => void send(input)}
-        onMic={async () => {
-          if (voice.state === 'idle' && !(await ensureAIConsent(lang))) return;
-          // A voice question becomes a chat question, so it needs a free question (or Premium) left.
-          if (voice.state === 'idle' && questionsLeft(todayKey()) <= 0) {
-            router.push('/paywall');
-            return;
-          }
-          openChat();
-          voice.toggle();
-        }}
-        voiceState={voice.state}
-        busy={streaming}
-      />
+        {(notice || voice.state !== 'idle') && (
+          <Text style={styles.notice}>
+            {voice.state === 'recording' ? t('listening') : voice.state === 'transcribing' ? t('transcribing') : notice}
+          </Text>
+        )}
+        <ChatInput
+          ref={inputRef}
+          value={input}
+          onChangeText={setInput}
+          onFocus={openChat}
+          onSend={() => void send(input)}
+          onMic={async () => {
+            if (voice.state === 'idle' && !(await ensureAIConsent(lang))) return;
+            // A voice question becomes a chat question, so it needs a free question (or Premium) left.
+            if (voice.state === 'idle' && questionsLeft(todayKey()) <= 0) {
+              router.push('/paywall');
+              return;
+            }
+            openChat();
+            voice.toggle();
+          }}
+          voiceState={voice.state}
+          busy={streaming}
+        />
       </KeyboardStickyView>
     </View>
   );
 }
 
-const useStyles = themed(colors => StyleSheet.create({
-  flex: { flex: 1 },
-  journey: { position: 'absolute', top: 0, right: 14, left: 14 },
-  heroTop: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 24 },
-  heroBottom: { flex: 1, justifyContent: 'flex-start', alignItems: 'center', paddingHorizontal: 24 },
-  mascotLayer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
-  ragdollBar: { position: 'absolute', left: 0, right: 0, bottom: 10, alignItems: 'center', gap: 8 },
-  hint: {paddingVertical: 7,paddingHorizontal:14,borderRadius:18},
-  ragdollHint: { color: colors.text, fontSize: 13, fontWeight: '600', textAlign: 'center' },
-  ragdollReset: { paddingHorizontal: 18, paddingVertical: 11, borderRadius: 24 },
-  bubble: { borderRadius: 24, paddingHorizontal: 21, paddingVertical: 15, maxWidth: 305, marginBottom: 19 },
-  bubbleText: { color: colors.text, fontSize: 16, lineHeight: 22, textAlign: 'center', fontWeight: '600' },
-  compactBubble: { paddingVertical: 9, paddingHorizontal: 12, maxWidth: 340, marginBottom: 15 },
-  compactText: { fontSize: 14, lineHeight: 18 },
-  below: { alignItems: 'center', marginTop: 13, gap: 10, width: '100%' },
-  satietyRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 22, paddingVertical: 8, paddingHorizontal: 13 },
-  satietyTrack: { flexDirection: 'row', gap: 2 },
-  segment: { width: 16, height: 10, overflow: 'hidden', borderRadius: 3, backgroundColor: colors.borderStrong },
-  satietyFill: { height: '100%' },
-  satietyText: { color: colors.text, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  preview: { color: colors.text, fontSize: 11, fontWeight: '700' },
-  chatWash: { ...StyleSheet.absoluteFill, backgroundColor: colors.veil },
-  chatHeader: { position: 'absolute', top: 0, left: 0, right: 0, height: CHAT_TOP_INSET - 5, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-  closeBtn: { position: 'absolute', right: 14, top: 10, padding: 8, borderRadius: 24 },
-  endText: { color: colors.primaryText, fontSize: 14, fontWeight: '800' },
-  notice: { color: colors.muted, fontSize: 12, textAlign: 'center', paddingHorizontal: 24, paddingTop: 4 },
-}));
+const useStyles = themed((colors) =>
+  StyleSheet.create({
+    flex: { flex: 1 },
+    journey: { position: 'absolute', top: 0, right: 14, left: 14, flexDirection: 'row', gap: 10, alignItems: 'center' },
+    heroTop: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 24 },
+    heroBottom: { flex: 1, justifyContent: 'flex-start', alignItems: 'center', paddingHorizontal: 24 },
+    ragdollBar: { position: 'absolute', flexDirection: 'row', left: 14, right: 14, top: 2, alignItems: 'center', gap: 10 },
+    hint: { flex: 1, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 24 },
+    ragdollHint: { color: colors.text, fontSize: 14, fontWeight: '600', textAlign: 'center' },
+    record: { color: colors.muted, fontSize: 12, marginTop: 3, textAlign: 'center', fontVariant: ['tabular-nums'] },
+    ragdollReset: { width: 42, height: 42, justifyContent: 'center', alignItems: 'center', borderRadius: 22 },
+    bubble: { borderRadius: 24, paddingHorizontal: 21, paddingVertical: 15, maxWidth: 305, marginBottom: 19 },
+    bubbleText: { color: colors.text, fontSize: 16, lineHeight: 22, textAlign: 'center', fontWeight: '600' },
+    compactBubble: { paddingVertical: 9, paddingHorizontal: 12, maxWidth: 340, marginBottom: 15 },
+    compactText: { fontSize: 14, lineHeight: 18 },
+    below: { alignItems: 'center', marginTop: 13, gap: 10, width: '100%' },
+    satietyRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      borderRadius: 22,
+      paddingVertical: 8,
+      paddingHorizontal: 13,
+    },
+    satietyTrack: { flexDirection: 'row', gap: 2 },
+    segment: { width: 16, height: 10, overflow: 'hidden', borderRadius: 3, backgroundColor: colors.borderStrong },
+    satietyFill: { height: '100%' },
+    satietyText: { color: colors.text, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    preview: { color: colors.text, fontSize: 11, fontWeight: '700' },
+    chatWash: { ...StyleSheet.absoluteFill, backgroundColor: colors.veil },
+    chatHeader: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      height: CHAT_TOP_INSET - 5,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border,
+    },
+    closeBtn: { position: 'absolute', right: 14, top: 10, padding: 8, borderRadius: 24 },
+    notice: { color: colors.muted, fontSize: 12, textAlign: 'center', paddingHorizontal: 24, paddingTop: 4 },
+  }),
+);

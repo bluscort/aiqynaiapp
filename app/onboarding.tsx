@@ -354,7 +354,7 @@ export default function Onboarding() {
               accessibilityRole="button"
               accessibilityLabel="Send"
             >
-              <Ionicons name="arrow-up" size={20} color="#fff" />
+              <Ionicons name="arrow-up" size={20} color={colors.primaryText} />
             </GlassPressable>
           </View>
         )}
@@ -409,7 +409,7 @@ const useStyles = themed(colors => StyleSheet.create({
   botBubble: { alignSelf: 'flex-start', maxWidth: '84%' },
   meBubble: { alignSelf: 'flex-end', maxWidth: '84%' },
   bubbleText: { color: colors.text, fontSize: 16, lineHeight: 21 },
-  meText: { color: '#fff' },
+  meText: { color: colors.primaryText },
   typing: { color: colors.faint, fontSize: 13, marginLeft: 4 },
   composer: { paddingHorizontal: 16, paddingTop: 10, gap: 10, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.bg },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

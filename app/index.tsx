@@ -1,6 +1,8 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { FloatingToy } from '@/components/FloatingToy';
+import { useRagdoll } from '@/hooks/useRagdoll';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import PagerView from 'react-native-pager-view';
 import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,25 +24,25 @@ export default function Main() {
   const insets = useSafeAreaInsets();
   const pagerRef = useRef<PagerView>(null);
   const progress = useSharedValue(0);
-  const [homeLocked, setHomeLocked] = useState(false);
+  const { width, height } = useWindowDimensions();
+  const toy = useRagdoll(Math.min(196, Math.round(width * 0.47), Math.max(118, height - insets.top - insets.bottom - 490)));
+  const [thinking, setThinking] = useState(false);
   const [page, setPage] = useState(0);
   const [chatOpen, setChatOpen] = useState(false);
   const [battleActive, setBattleActive] = useState(false);
   const journey = journeyFromXp(useUserStore((s) => s.xp));
-  const locked = (page === 0 && homeLocked) || battleActive;
-
-  const onHomeLockChange = useCallback((locked: boolean, chat: boolean) => {
-    setHomeLocked(locked);
-    setChatOpen(chat);
-  }, []);
-  // A swipe that starts on a paw belongs to the toy, even on the first drag.
-  const onGrab = useCallback((held: boolean) => {
-    pagerRef.current?.setScrollEnabled(!held && !locked);
-  }, [locked]);
+  const locked = (page === 0 && (toy.active || chatOpen)) || battleActive;
   const onBattleChange = useCallback((playing: boolean) => setBattleActive(playing), []);
 
   // App Store screenshot mode only (see lib/screenshotMode) — inert in store builds.
-  const params = useLocalSearchParams<{ page?: string; ask?: string; target?: string; calc?: string; focus?: string; seg?: string }>();
+  const params = useLocalSearchParams<{
+    page?: string;
+    ask?: string;
+    target?: string;
+    calc?: string;
+    focus?: string;
+    seg?: string;
+  }>();
   useEffect(() => {
     if (!SCREENSHOT_MODE) return;
     if (params.target) useUserStore.getState().updateProfile({ targetUniId: params.target });
@@ -56,10 +58,11 @@ export default function Main() {
   if (!onboarded && !SCREENSHOT_MODE) return <Redirect href="/onboarding" />;
 
   return (
-    <View style={[styles.flex, {backgroundColor: colors.bg}]}>
+    <View style={[styles.flex, { backgroundColor: colors.bg }]} onLayout={(event) => toy.layout('root', event)}>
       <HUD />
       <PagerView
         ref={pagerRef}
+        onLayout={(event) => toy.layout('pager', event)}
         style={styles.flex}
         initialPage={0}
         onPageSelected={(e) => setPage(e.nativeEvent.position)}
@@ -70,24 +73,39 @@ export default function Main() {
         }}
       >
         <View key="home" style={styles.flex}>
-          <HomeScreen journey={journey} onGrab={onGrab} onSwipeLockChange={onHomeLockChange} autoAsk={SCREENSHOT_MODE ? params.ask : undefined} autoFocus={SCREENSHOT_MODE && !!params.focus} />
+          <HomeScreen
+            journey={journey}
+            ragdoll={toy}
+            onChatChange={setChatOpen}
+            onThinkingChange={setThinking}
+            autoAsk={SCREENSHOT_MODE ? params.ask : undefined}
+            autoFocus={SCREENSHOT_MODE && !!params.focus}
+          />
         </View>
         <View key="matcher" style={styles.flex}>
           <MatcherScreen />
         </View>
         <View key="arena" style={styles.flex}>
-          <ArenaScreen onBattleChange={onBattleChange} initialSegment={SCREENSHOT_MODE && params.seg === 'league' ? 'league' : undefined} />
+          <ArenaScreen
+            onBattleChange={onBattleChange}
+            initialSegment={SCREENSHOT_MODE && params.seg === 'league' ? 'league' : undefined}
+          />
         </View>
       </PagerView>
       {chatOpen || battleActive ? (
         <View style={{ height: insets.bottom, backgroundColor: colors.bg }} />
       ) : (
         <PagerIndicator
+          page={page}
           progress={progress}
           labels={[t('pageHome'), t('pageMatcher'), t('pageArena')]}
-          onSelect={(i) => pagerRef.current?.setPage(i)}
+          onSelect={(i) => {
+            if (toy.active) toy.reset();
+            pagerRef.current?.setPage(i);
+          }}
         />
       )}
+      <FloatingToy toy={toy} progress={progress} width={width} page={page} chat={chatOpen} thinking={thinking} />
     </View>
   );
 }

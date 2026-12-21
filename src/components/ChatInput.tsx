@@ -1,6 +1,7 @@
+import { Glass, GlassPressable } from '@/components/Glass';
 import { Ionicons } from '@expo/vector-icons';
 import { forwardRef } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
+import { ActivityIndicator, StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import type { VoiceState } from '@/hooks/useVoiceInput';
 import { useT } from '@/i18n';
 import { isAIConfigured } from '@/lib/ai';
@@ -27,7 +28,7 @@ export const ChatInput = forwardRef<TextInputInstance, Props>(function ChatInput
 
   return (
     <View style={styles.wrap}>
-      <View style={styles.bar}>
+      <Glass style={styles.bar}>
         <TextInput
           ref={ref}
           value={value}
@@ -42,7 +43,7 @@ export const ChatInput = forwardRef<TextInputInstance, Props>(function ChatInput
         />
         {/* Voice input needs the transcription endpoint; hide the mic entirely in demo mode. */}
         {isAIConfigured && (
-          <Pressable
+          <GlassPressable
             onPress={onMic}
             hitSlop={8}
             disabled={voiceState === 'transcribing' || busy}
@@ -55,57 +56,59 @@ export const ChatInput = forwardRef<TextInputInstance, Props>(function ChatInput
             ) : (
               <Ionicons name={voiceState === 'recording' ? 'stop' : 'mic-outline'} size={20} color={c.text} />
             )}
-          </Pressable>
+          </GlassPressable>
         )}
-        <Pressable
+        <GlassPressable
+          tone="primary"
           onPress={onSend}
           disabled={!canSend}
           style={[styles.send, !canSend && styles.sendDisabled]}
           accessibilityRole="button"
           accessibilityLabel="Send"
         >
-          {busy ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Ionicons name="arrow-up" size={19} color="#FFFFFF" />}
-        </Pressable>
-      </View>
+          {busy ? (
+            <ActivityIndicator size="small" color={c.primaryText} />
+          ) : (
+            <Ionicons name="arrow-up" size={19} color={c.primaryText} />
+          )}
+        </GlassPressable>
+      </Glass>
     </View>
   );
 });
 
-const useStyles = themed((c) => StyleSheet.create({
-  wrap: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 6 },
-  bar: {
-    backgroundColor: c.surface,
-    borderWidth: 2,
-    borderColor: c.borderStrong,
-    borderBottomWidth: 3,
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 6,
-    borderRadius: 22,
-    paddingLeft: 14,
-    paddingRight: 4,
-    paddingVertical: 4,
-  },
-  input: {
-    flex: 1,
-    color: c.text,
-    fontSize: 16,
-    lineHeight: 21,
-    minHeight: 36,
-    maxHeight: 130,
-    paddingTop: 8,
-    paddingBottom: 8,
-  },
-  iconBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  recording: { backgroundColor: c.wrong.bg, borderWidth: 2, borderColor: c.red },
-  send: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    marginBottom: 2,
-    backgroundColor: c.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sendDisabled: { opacity: 0.35 },
-}));
+const useStyles = themed((c) =>
+  StyleSheet.create({
+    wrap: { paddingHorizontal: 14, paddingTop: 6, paddingBottom: 6 },
+    bar: {
+      flexDirection: 'row',
+      alignItems: 'flex-end',
+      gap: 6,
+      borderRadius: 26,
+      paddingLeft: 18,
+      paddingRight: 7,
+      paddingVertical: 7,
+    },
+    input: {
+      flex: 1,
+      color: c.text,
+      fontSize: 16,
+      lineHeight: 21,
+      minHeight: 36,
+      maxHeight: 130,
+      paddingTop: 8,
+      paddingBottom: 8,
+    },
+    iconBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+    recording: { backgroundColor: c.wrong.bg, borderWidth: 2, borderColor: c.red },
+    send: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      marginBottom: 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sendDisabled: { opacity: 0.65 },
+  }),
+);

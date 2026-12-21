@@ -27,5 +27,5 @@ export function Avatar({ size }: { size: number }) {
 const useStyles = themed(colors => StyleSheet.create({
   photo: { backgroundColor: colors.surface2 },
   initials: { backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
-  text: { color: '#FFFFFF', fontWeight: '800' },
+  text: { color: colors.primaryText, fontWeight: '800' },
 }));

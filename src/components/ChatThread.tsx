@@ -1,13 +1,6 @@
+import { Glass, GlassPressable } from '@/components/Glass';
 import { useRef } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type NativeScrollEvent,
-  type NativeSyntheticEvent,
-} from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { KeyboardChatScrollView, type KeyboardChatScrollViewRef } from 'react-native-keyboard-controller';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useT } from '@/i18n';
@@ -56,6 +49,7 @@ export function ChatThread({
   };
 
   const followContent = () => {
+    if (!messages.length) return;
     const newMessage = messages.length !== lastCount.current;
     lastCount.current = messages.length;
     // A new bubble always scrolls into view; streamed text only if the student is at the bottom.
@@ -87,13 +81,13 @@ export function ChatThread({
           {!isAIConfigured && <Text style={styles.demo}>{t('demoMode')}</Text>}
           <View style={styles.suggestions}>
             {(['sugg1', 'sugg2', 'sugg3', 'sugg4'] as const).map((key) => (
-              <Pressable
+              <GlassPressable
                 key={key}
                 onPress={() => onSuggestion(t(key))}
                 style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}
               >
                 <Text style={styles.suggestionText}>{t(key)}</Text>
-              </Pressable>
+              </GlassPressable>
             ))}
           </View>
         </View>
@@ -106,22 +100,19 @@ export function ChatThread({
             <Animated.View
               key={m.id}
               entering={FadeIn.duration(180)}
-              style={[
-                styles.bubble,
-                mine ? styles.mine : styles.theirs,
-                sameAsPrev ? styles.grouped : styles.spaced,
-                m.error && styles.error,
-              ]}
+              style={[mine ? styles.mine : styles.theirs, sameAsPrev ? styles.grouped : styles.spaced, m.error && styles.error]}
             >
-              {!mine && m.pending && m.text.length === 0 ? (
-                <ActivityIndicator size="small" color={c.muted} style={styles.typing} />
-              ) : mine ? (
-                <Text style={styles.mineText} selectable>
-                  {m.text}
-                </Text>
-              ) : (
-                <RichText text={m.text} style={styles.theirsText} />
-              )}
+              <Glass tone={mine ? 'primary' : 'plain'} style={styles.bubble}>
+                {!mine && m.pending && m.text.length === 0 ? (
+                  <ActivityIndicator size="small" color={c.muted} style={styles.typing} />
+                ) : mine ? (
+                  <Text style={styles.mineText} selectable>
+                    {m.text}
+                  </Text>
+                ) : (
+                  <RichText text={m.text} style={styles.theirsText} />
+                )}
+              </Glass>
             </Animated.View>
           );
         })
@@ -130,50 +121,31 @@ export function ChatThread({
   );
 }
 
-const useStyles = themed((c) => StyleSheet.create({
-  flex: { flex: 1 },
-  content: { paddingHorizontal: 12, paddingBottom: 10 },
-  intro: { alignItems: 'center', paddingTop: 8, gap: 10, paddingHorizontal: 4 },
-  introText: { color: c.text, fontWeight: '700', fontSize: 15, lineHeight: 21, textAlign: 'center', maxWidth: 320 },
-  demo: {
-    color: c.muted,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-  },
-  suggestions: { width: '100%', gap: 8, marginTop: 6 },
-  suggestion: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: radius.md,
-    backgroundColor: c.surface,
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
-    borderColor: c.borderStrong,
-  },
-  pressed: { opacity: 0.6 },
-  suggestionText: { color: c.text, fontWeight: '600', fontSize: 15 },
-  bubble: {
-    borderWidth: 1.5,
-    borderBottomWidth: 3,
-    maxWidth: '80%',
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    borderRadius: 19,
-  },
-  spaced: { marginTop: 10 },
-  grouped: { marginTop: 3 },
-  mine: { alignSelf: 'flex-end', backgroundColor: c.primary, borderColor: c.primary, borderBottomRightRadius: 6 },
-  theirs: {
-    alignSelf: 'flex-start',
-    backgroundColor: c.surface,
-    borderColor: c.borderStrong,
-    borderBottomLeftRadius: 6,
-    maxWidth: '86%',
-  },
-  error: { backgroundColor: c.wrong.bg },
-  typing: { paddingVertical: 2, paddingHorizontal: 6 },
-  mineText: { color: c.primaryText, fontSize: 16, lineHeight: 21 },
-  theirsText: { color: c.text, fontSize: 16, lineHeight: 22 },
-}));
+const useStyles = themed((c) =>
+  StyleSheet.create({
+    flex: { flex: 1 },
+    content: { paddingHorizontal: 12, paddingBottom: 10 },
+    intro: { alignItems: 'center', paddingTop: 8, gap: 10, paddingHorizontal: 4 },
+    introText: { color: c.text, fontWeight: '700', fontSize: 15, lineHeight: 21, textAlign: 'center', maxWidth: 320 },
+    demo: {
+      color: c.muted,
+      fontSize: 11,
+      fontWeight: '700',
+      letterSpacing: 0.6,
+      textTransform: 'uppercase',
+    },
+    suggestions: { width: '100%', gap: 8, marginTop: 6 },
+    suggestion: { backgroundColor: c.glass, paddingHorizontal: 16, paddingVertical: 14, borderRadius: radius.lg },
+    pressed: { opacity: 0.7 },
+    suggestionText: { color: c.text, fontWeight: '500', fontSize: 15 },
+    bubble: { backgroundColor: c.glass, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 21 },
+    spaced: { marginTop: 12 },
+    grouped: { marginTop: 4 },
+    mine: { alignSelf: 'flex-end', maxWidth: '82%' },
+    theirs: { alignSelf: 'flex-start', maxWidth: '90%' },
+    error: { borderColor: c.red, borderRadius: 21, borderWidth: 1 },
+    typing: { paddingVertical: 2, paddingHorizontal: 6 },
+    mineText: { color: c.primaryText, fontSize: 16, lineHeight: 21 },
+    theirsText: { color: c.text, fontSize: 16, lineHeight: 22 },
+  }),
+);

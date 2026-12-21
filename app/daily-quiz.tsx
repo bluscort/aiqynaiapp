@@ -7,6 +7,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Izyumchik } from '@/components/izyumchik';
+import { RewardCount } from '@/components/RewardCount';
 import { PrimaryButton } from '@/components/ui';
 import { useMascot } from '@/hooks/useMascot';
 import { useLang, useT } from '@/i18n';
@@ -69,7 +70,7 @@ export default function DailyQuiz() {
     let message: string;
     if (result.revived) message = t('resultRevived');
     else if (result.reviveFailed) message = t('resultReviveFailed', { n: REVIVE_MIN_CORRECT });
-    else if (result.fed) message = t('resultFed', { streak: result.streak });
+    else if (result.fed) message = t('resultFed');
     else message = t('resultNotFed');
 
     return (
@@ -80,7 +81,11 @@ export default function DailyQuiz() {
         <Animated.View entering={FadeInDown.delay(150)} style={styles.resultBlock}>
           <Text style={styles.resultTitle}>{t('resultTitle', { c: result.correct, n: result.total })}</Text>
           <Text style={styles.resultText}>{message}</Text>
-          <Text style={styles.rewards}>{t('rewards', { xp: result.xp })}</Text>
+          <View style={styles.rewardRow}>
+            <Text style={styles.rewards}>{t('rewards', { xp: result.xp })}</Text>
+            {result.coins > 0 && <RewardCount kind="stars" earned value={result.coins} size={16} />}
+            {result.fed && <RewardCount kind="streak" value={result.streak} size={16} />}
+          </View>
           <Text style={styles.satiety}>{t('satiety', { n: mascot.satiety })}</Text>
         </Animated.View>
         <View style={styles.resultActions}>
@@ -216,7 +221,8 @@ const useStyles = themed(colors => StyleSheet.create({
   resultBlock: { alignItems: 'center', gap: 8, marginTop: 20 },
   resultTitle: { color: colors.text, fontSize: 24, fontWeight: '800', textAlign: 'center' },
   resultText: { color: colors.muted, fontSize: 15, textAlign: 'center', lineHeight: 21 },
-  rewards: { color: colors.accent, fontSize: 18, fontWeight: '800', marginTop: 4 },
+  rewardRow: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', flexWrap: 'wrap', gap: 14, marginTop: 4 },
+  rewards: { color: colors.accent, fontSize: 18, fontWeight: '800' },
   satiety: { color: colors.faint, fontSize: 12 },
   resultActions: { alignSelf: 'stretch', gap: 10, marginTop: 28 },
 }));

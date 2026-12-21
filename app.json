@@ -3,11 +3,11 @@
     "name": "AiqynAI",
     "slug": "aiqynai",
     "scheme": "aiqynai",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#EAF2FC",
+    "backgroundColor": "#F5EFE3",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "kz.aiqyn.app",
@@ -26,7 +26,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "monochromeImage": "./assets/adaptive-monochrome.png",
-        "backgroundColor": "#C6DEFF"
+        "backgroundColor": "#F5EFE3"
       },
       "permissions": [
         "RECORD_AUDIO",
@@ -45,7 +45,7 @@
       [
         "./plugins/withAndroidNightIcon",
         {
-          "backgroundColor": "#202D4C"
+          "backgroundColor": "#212121"
         }
       ],
       [
@@ -64,9 +64,9 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#EAF2FC",
+          "backgroundColor": "#F5EFE3",
           "dark": {
-            "backgroundColor": "#101D31",
+            "backgroundColor": "#212121",
             "image": "./assets/splash-icon.png"
           }
         }

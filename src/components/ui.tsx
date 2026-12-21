@@ -17,7 +17,7 @@ export function PrimaryButton({ label, onPress, disabled, tone = 'lime', style }
       onPress={() => { void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); onPress(); }}
       style={[styles.button, disabled && { opacity: 0.46 }, style]}
     >
-      <Text style={[styles.buttonText, { color: tone === 'ghost' ? c.text : c.primaryText }]}>{label}</Text>
+      <Text style={[styles.buttonText, { color: tone === 'ghost' ? c.text : tone === 'danger' ? '#fff' : c.primaryText }]}>{label}</Text>
     </GlassPressable>
   );
 }

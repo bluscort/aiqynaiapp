@@ -17,6 +17,7 @@ import { useUserStore } from '@/store/userStore';
  * as a launch argument, which iOS exposes through NSUserDefaults:
  *   xcrun simctl launch <udid> kz.aiqyn.app -shot "/?page=1&calc=1"
  *   xcrun simctl launch <udid> kz.aiqyn.app -shotXP 19600   (Amber Bay at level 50)
+ *   xcrun simctl launch <udid> kz.aiqyn.app -shotStreak 5   (first flame color change)
  */
 export const SCREENSHOT_MODE = process.env.EXPO_PUBLIC_SCREENSHOT_MODE === '1';
 
@@ -48,13 +49,14 @@ export function seedScreenshotProfile() {
   if (!SCREENSHOT_MODE || seeded) return;
   seeded = true;
   const shotXp = Platform.OS === 'ios' ? Number(Settings.get('shotXP') ?? 1240) : 1240;
+  const shotStreak = Platform.OS === 'ios' ? Number(Settings.get('shotStreak') ?? 12) : 12;
   useUserStore.setState((s) => ({
     name: 'Айгерим',
     grade: 11,
     combo: 'math-phys',
     xp: Number.isSafeInteger(shotXp) && shotXp >= 0 ? shotXp : 1240,
     coins: 186,
-    streak: 12,
+    streak: Number.isSafeInteger(shotStreak) && shotStreak >= 0 ? shotStreak : 12,
     lastFedDate: todayKey(),
     satiety: 80,
     satietyDate: todayKey(),

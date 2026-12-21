@@ -1,13 +1,13 @@
 // The torso carries the momentum. Each soft joint trails it with its own
 // angular spring. Coordinates are screen points, seconds and degrees.
 const springs = {
-  head: { stiffness: 225, damping: 15, limit: 26 },
-  tall: { stiffness: 114, damping: 8, limit: 66 },
-  floppy: { stiffness: 82, damping: 7, limit: 53 },
-  paw: { stiffness: 130, damping: 10, limit: 68 },
-  arm: { stiffness: 112, damping: 9, limit: 68 },
-  left: { stiffness: 178, damping: 12, limit: 42 },
-  right: { stiffness: 152, damping: 10, limit: 45 },
+  head: { stiffness: 154, damping: 11, limit: 35 },
+  tall: { stiffness: 88, damping: 8, limit: 122 },
+  floppy: { stiffness: 74, damping: 6, limit: 75 },
+  paw: { stiffness: 130, damping: 10, limit: 92 },
+  arm: { stiffness: 112, damping: 9, limit: 92 },
+  left: { stiffness: 112, damping: 8, limit: 68 },
+  right: { stiffness: 94, damping: 7, limit: 68 },
 };
 type Joint = keyof typeof springs;
 const joints = Object.keys(springs) as Joint[];
@@ -17,7 +17,7 @@ export type PlushPose = typeof relaxed;
 export const clamp = (n: number, limit: number) => Math.max(-limit, Math.min(n, limit));
 
 export function newPlush() {
-  return { x: 0, y: 0, spin: 0, vx: 0, vy: 0, omega: 0, pose: { ...relaxed }, speeds: empty() };
+  return { x: 0, y: 0, originY: 0, spin: 0, vx: 0, vy: 0, omega: 0, pose: { ...relaxed }, speeds: empty() };
 }
 type Plush = ReturnType<typeof newPlush>;
 
@@ -38,21 +38,34 @@ export function jolt(p: Plush, dx: number, dy: number, impact = false) {
   if (impact) p.pose.flinch = Math.min(1, Math.hypot(x, y) / 1150);
 }
 
-export function flex(p: Plush, dt: number) {
+export function flex(p: Plush, dt: number, held = false) {
   const c = Math.cos(p.spin),
     s = Math.sin(p.spin);
   const x = clamp((p.vx * c + p.vy * s) / 1400, 1);
   const y = clamp((p.vy * c - p.vx * s) / 1400, 1);
   const spin = clamp(p.omega / 10, 1);
-  const target = {
-    head: -10 * x - 6 * spin,
-    tall: -32 * x - 22 * spin + 16 * y,
-    floppy: 21 * x - 13 * spin + 26 * y,
-    paw: 29 * y + 16 * x - 20 * spin,
-    arm: -32 * y + 19 * x - 24 * spin,
-    left: 23 * x + 14 * y - 15 * spin,
-    right: 26 * x - 16 * y - 12 * spin,
-  };
+  // While carried, the hanging limbs seek world-down even if the torso tilts.
+  // On release the spring targets follow flight and rotation instead.
+  const down = (-p.spin * 180) / Math.PI;
+  const target = held
+    ? {
+        head: 11 + down * 0.32 - x * 14,
+        tall: 99 + down * 0.42 - x * 38 + y * 18,
+        floppy: -18 + down * 0.48 - x * 33 - y * 12,
+        paw: -46 + down + x * 48 + y * 26,
+        arm: 60 + down + x * 53 - y * 31,
+        left: -17 + down + x * 38 + y * 22,
+        right: 19 + down + x * 46 - y * 25,
+      }
+    : {
+        head: -10 * x - 6 * spin,
+        tall: -32 * x - 22 * spin + 16 * y,
+        floppy: 21 * x - 13 * spin + 26 * y,
+        paw: 52 * y + 30 * x - 32 * spin,
+        arm: -56 * y + 35 * x - 37 * spin,
+        left: 35 * x + 30 * y - 25 * spin,
+        right: 44 * x - 31 * y - 23 * spin,
+      };
   p.pose.flinch = Math.max(0, p.pose.flinch - dt * 5);
   let moving = p.pose.flinch > 0;
   for (const key of joints) {
@@ -106,8 +119,8 @@ export function confine(p: Plush, width: number, height: number, size: number) {
   const scale = size / 400;
   const minX = -width / 2 - left * scale,
     maxX = width / 2 - right * scale;
-  const minY = -height / 2 - top * scale,
-    maxY = height / 2 - bottom * scale - 96;
+  const minY = -height / 2 - p.originY - top * scale,
+    maxY = height / 2 - p.originY - bottom * scale;
   p.x = Math.max(minX, Math.min(maxX, p.x));
   p.y = Math.max(minY, Math.min(maxY, p.y));
   return { minX, maxX, minY, maxY };
@@ -115,7 +128,7 @@ export function confine(p: Plush, width: number, height: number, size: number) {
 
 export function advance(p: Plush, dt: number, width: number, height: number, size: number) {
   p.vx *= Math.exp(-0.22 * dt);
-  p.vy += 2450 * dt;
+  p.vy += 1900 * dt;
   p.x += p.vx * dt;
   p.y += p.vy * dt;
   p.spin += p.omega * dt;
@@ -143,5 +156,5 @@ export function advance(p: Plush, dt: number, width: number, height: number, siz
   if (speed > 115) jolt(p, p.vx - vx, p.vy - vy, true);
   const resting = floor && p.vy === 0 && Math.abs(p.vx) < 12;
   if (resting) p.vx = p.omega = 0;
-  return { speed, vertical: speedY >= speedX, resting: resting && !moving };
+  return { speed, wall, floor, vertical: speedY >= speedX, resting: resting && !moving };
 }

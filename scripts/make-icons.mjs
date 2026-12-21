@@ -16,7 +16,7 @@ const shoulders = rotate(art.paw, -22, 155, 246) + rotate(art.wave, 79, 240, 245
 const greeting = art.legs + art.paw + art.wave + art.body + portrait;
 
 function sky(dark) {
-  const [top, bottom] = dark ? ['#344773', '#101627'] : ['#ECF5FF', '#A5CCFF'];
+  const [top, bottom] = dark ? ['#404041', '#171717'] : ['#FFFCF5', '#E7D8C1'];
   return `<defs><linearGradient id="sky" x1="0" x2="0.25" y1="0" y2="1">
     <stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/>
   </linearGradient></defs><rect x="38" y="-7" width="276" height="276" fill="url(#sky)"/>`;
@@ -26,7 +26,7 @@ function sky(dark) {
 function glints(dark) {
   return `<path fill="#FFD77D" stroke="${dark ? '#FFE6A5' : '#473225'}" stroke-width="2.6" stroke-linejoin="round"
     d="M128 22 Q129 42 144 44 Q130 45 128 64 Q126 46 111 45 Q126 42 128 22Z"/>
-    <path fill="none" stroke="${dark ? '#F9FBFF' : '#345C9E'}" stroke-width="3.2" stroke-linecap="round"
+    <path fill="none" stroke="${dark ? '#F5F5F4' : '#695F53'}" stroke-width="3.2" stroke-linecap="round"
     d="M87 58 L88 71 M81 65 L94 64 M164 56 L164 65 M159 61 L169 60"/>`;
 }
 

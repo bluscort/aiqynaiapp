@@ -1,3 +1,4 @@
+import { Glass, GlassPressable } from '../Glass';
 import { Ionicons } from '@expo/vector-icons';
 import { Fragment, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -40,31 +41,34 @@ export function JourneyMap({ journey }: { journey: Journey }) {
   const reduceMotion = useReducedMotion();
   const close = () => setOpen(false);
   const title = t(journey.current.id);
-  const remaining = journey.next
-    ? t('journeyNext', { level: journey.next.level, xp: journey.remaining.toLocaleString('en-US').replace(/,/g, ' ') })
-    : t('journeyComplete');
+  const remaining =
+    journey.stage < STAGE_COUNT
+      ? t('nextDetail', { xp: journey.stageRemaining })
+      : journey.next
+        ? t('journeyNext', { level: journey.next.level, xp: journey.remaining.toLocaleString('en-US').replace(/,/g, ' ') })
+        : t('journeyComplete');
   return (
     <>
-      <Pressable
+      <GlassPressable
         accessibilityRole="button"
         accessibilityLabel={`${t('journeyTitle')}. ${title}. ${journey.index + 1} / ${locations.length}. ${remaining}`}
         hitSlop={5}
         onPress={() => setOpen(true)}
         style={({ pressed }) => [styles.route, pressed && { opacity: 0.8 }]}
       >
-        <Ionicons name="map" color={c.green} size={16} />
+        <Ionicons name="map-outline" color={c.text} size={16} />
         <Text style={styles.name} numberOfLines={1}>
           {title}
         </Text>
         <Trail journey={journey} />
-        <Ionicons name="chevron-forward" color={c.borderStrong} size={14} />
-      </Pressable>
+        <Ionicons name="chevron-forward" color={c.muted} size={14} />
+      </GlassPressable>
 
       {open && (
         <Modal transparent onRequestClose={close} animationType={reduceMotion ? 'none' : 'fade'}>
           <View style={styles.shade} accessibilityViewIsModal onAccessibilityEscape={close}>
             <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
-            <View style={styles.map}>
+            <Glass style={styles.map}>
               <View style={styles.header}>
                 <Text style={styles.title} accessibilityRole="header">
                   {t('journeyTitle')}
@@ -74,7 +78,7 @@ export function JourneyMap({ journey }: { journey: Journey }) {
                     {journey.index + 1} / {locations.length}
                   </Text>
                 </View>
-                <Pressable
+                <GlassPressable
                   accessibilityLabel={t('close')}
                   accessibilityRole="button"
                   onPress={close}
@@ -82,7 +86,7 @@ export function JourneyMap({ journey }: { journey: Journey }) {
                   style={styles.close}
                 >
                   <Ionicons name="close" size={21} color={c.text} />
-                </Pressable>
+                </GlassPressable>
               </View>
               <ScrollView contentContainerStyle={styles.entries}>
                 {locations.map(({ id, level }, i) => {
@@ -91,31 +95,42 @@ export function JourneyMap({ journey }: { journey: Journey }) {
                   return (
                     <View key={id} style={[styles.entry, current && styles.selected]} accessible>
                       <View style={styles.image}>
-                        <Landscape id={id} stage={STAGE_COUNT} preview />
+                        {locked || (current && journey.stage === 0) ? (
+                          <Ionicons name={locked ? 'lock-closed-outline' : 'sparkles-outline'} size={25} color={c.faint} />
+                        ) : (
+                          <Landscape id={id} stage={current ? journey.stage : STAGE_COUNT} preview />
+                        )}
                       </View>
                       <View style={styles.description}>
                         <Text style={styles.place}>{t(id)}</Text>
                         <Text style={styles.caption}>
                           {t('levelLabel')} {level}
                         </Text>
-                        {current && <Text style={styles.activeText}>{t('journeyHere')}</Text>}
+                        {current && (
+                          <Text style={styles.activeText}>
+                            {t('journeyHere')} · {journey.stage}/{STAGE_COUNT}
+                          </Text>
+                        )}
                       </View>
                       <Ionicons
                         name={current ? 'location' : locked ? 'lock-closed' : 'checkmark-circle'}
                         size={22}
-                        color={current ? c.accent : locked ? c.faint : c.green}
+                        color={current ? c.accent : locked ? c.faint : c.accent}
                       />
                     </View>
                   );
                 })}
               </ScrollView>
               <View style={styles.footer}>
+                <Text style={styles.summary}>
+                  {journey.stage < STAGE_COUNT ? t('details') + '  ' + journey.stage + ' / ' + STAGE_COUNT : t('sceneDone')}
+                </Text>
                 <View style={styles.track}>
-                  <View style={[styles.fill, { width: `${journey.progress * 100}%` }]} />
+                  <View style={[styles.fill, { width: `${(journey.stage < STAGE_COUNT ? journey.stageProgress : 1) * 100}%` }]} />
                 </View>
                 <Text style={styles.summary}>{remaining}</Text>
               </View>
-            </View>
+            </Glass>
           </View>
         </Modal>
       )}
@@ -123,75 +138,79 @@ export function JourneyMap({ journey }: { journey: Journey }) {
   );
 }
 
-const useStyles = themed((c) => StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center' },
-  route: {
-    alignSelf: 'flex-end',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    maxWidth: '100%',
-    paddingLeft: 10,
-    paddingRight: 6,
-    paddingVertical: 4,
-    borderRadius: 24,
-    borderWidth: 1.6,
-    borderBottomWidth: 2.6,
-    borderColor: c.borderStrong,
-    backgroundColor: c.surface,
-  },
-  name: { fontSize: 12, fontWeight: '800', color: c.text, flexShrink: 1 },
-  link: { width: 20, height: 5, overflow: 'hidden', backgroundColor: c.surface2 },
-  fill: { height: '100%', backgroundColor: c.green },
-  stop: {
-    minWidth: 23,
-    height: 23,
-    paddingHorizontal: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: c.surface2,
-    borderColor: c.border,
-    borderWidth: 1.3,
-    borderRadius: 16,
-  },
-  here: { borderColor: c.accent, backgroundColor: c.tint },
-  visited: { borderColor: c.green, backgroundColor: c.correct.bg },
-  number: { fontSize: 10.5, fontWeight: '800', color: c.text, fontVariant: ['tabular-nums'] },
-  shade: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(36,26,35,0.42)', padding: 16 },
-  map: {
-    width: '100%',
-    maxWidth: 406,
-    maxHeight: '86%',
-    backgroundColor: c.surface,
-    borderRadius: 26,
-    borderWidth: 2.4,
-    borderBottomWidth: 5,
-    borderColor: c.borderStrong,
-  },
-  header: { flexDirection: 'row', padding: 14, alignItems: 'center', gap: 9 },
-  title: { fontSize: 19, fontWeight: '900', color: c.text, flexShrink: 1 },
-  counter: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14, backgroundColor: c.tint },
-  count: { color: c.text, fontSize: 13, fontWeight: '800' },
-  close: { marginLeft: 'auto', padding: 5, backgroundColor: c.surface2, borderRadius: 20 },
-  entries: { gap: 9, paddingHorizontal: 13 },
-  entry: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: c.surface2,
-    borderWidth: 1.8,
-    borderColor: c.border,
-    padding: 7,
-    paddingRight: 12,
-    gap: 11,
-    borderRadius: 17,
-  },
-  selected: { backgroundColor: c.tint, borderColor: c.accent },
-  image: { width: '31%', aspectRatio: 1.43, overflow: 'hidden', borderRadius: 10, borderWidth: 1.4, borderColor: c.borderStrong },
-  description: { flex: 1, gap: 2 },
-  place: { fontSize: 15, fontWeight: '800', color: c.text },
-  caption: { fontSize: 13, fontWeight: '600', color: c.muted },
-  activeText: { fontSize: 12, fontWeight: '800', color: c.accent },
-  footer: { margin: 17, gap: 8 },
-  track: { height: 9, backgroundColor: c.surface2, borderRadius: 5, overflow: 'hidden' },
-  summary: { fontSize: 14, fontWeight: '700', color: c.text, textAlign: 'center' },
-}));
+const useStyles = themed((c) =>
+  StyleSheet.create({
+    row: { flexDirection: 'row', alignItems: 'center' },
+    route: {
+      alignSelf: 'flex-end',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      maxWidth: '100%',
+      paddingLeft: 10,
+      paddingRight: 6,
+      paddingVertical: 6,
+      borderRadius: 24,
+    },
+    name: { fontSize: 12, fontWeight: '600', color: c.text, flexShrink: 1 },
+    link: { width: 20, height: 3, overflow: 'hidden', backgroundColor: c.surface2 },
+    fill: { height: '100%', backgroundColor: c.accent },
+    stop: {
+      minWidth: 23,
+      height: 23,
+      paddingHorizontal: 3,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.surface2,
+      borderColor: c.border,
+      borderWidth: 1.3,
+      borderRadius: 16,
+    },
+    here: { borderColor: c.accent, backgroundColor: c.tint },
+    visited: { borderColor: c.accent, backgroundColor: c.tint },
+    number: { fontSize: 10.5, fontWeight: '600', color: c.text, fontVariant: ['tabular-nums'] },
+    shade: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: c.overlay, padding: 16 },
+    map: {
+      width: '100%',
+      maxWidth: 406,
+      maxHeight: '86%',
+      borderRadius: 30,
+      backgroundColor: c.glass,
+    },
+    header: { flexDirection: 'row', padding: 14, alignItems: 'center', gap: 9 },
+    title: { fontSize: 19, fontWeight: '700', color: c.text, flexShrink: 1 },
+    counter: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14, backgroundColor: c.tint },
+    count: { color: c.text, fontSize: 13, fontWeight: '600' },
+    close: { marginLeft: 'auto', padding: 5, backgroundColor: c.surface2, borderRadius: 20 },
+    entries: { gap: 9, paddingHorizontal: 13 },
+    entry: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: c.surface2,
+      borderWidth: 1.8,
+      borderColor: c.border,
+      padding: 7,
+      paddingRight: 12,
+      gap: 11,
+      borderRadius: 17,
+    },
+    selected: { backgroundColor: c.tint, borderColor: c.accent },
+    image: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      width: '31%',
+      aspectRatio: 1.43,
+      overflow: 'hidden',
+      borderRadius: 10,
+      borderWidth: 1.4,
+      borderColor: c.borderStrong,
+    },
+    description: { flex: 1, gap: 2 },
+    place: { fontSize: 15, fontWeight: '600', color: c.text },
+    caption: { fontSize: 13, fontWeight: '600', color: c.muted },
+    activeText: { fontSize: 12, fontWeight: '600', color: c.accent },
+    footer: { margin: 17, gap: 8 },
+    track: { height: 6, backgroundColor: c.surface2, borderRadius: 5, overflow: 'hidden' },
+    summary: { fontSize: 14, fontWeight: '700', color: c.text, textAlign: 'center' },
+  }),
+);

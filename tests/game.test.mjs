@@ -1,9 +1,24 @@
 // Run with node --experimental-strip-types --test tests/game.test.mjs
+import { newGame, grab, toss, trackToss, throwVelocity } from '../src/lib/catchGame.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BATTLE_MS, startDuel, stepDuel } from '../src/lib/duel.ts';
-import { newPlush, jolt, advance } from '../src/lib/plush.ts';
-import { journeyFromXp, levelFromXp } from '../src/lib/progression.ts';
+import { newPlush, jolt, advance, flex, confine } from '../src/lib/plush.ts';
+import { journeyFromXp, levelFromXp, STAGE_COUNT } from '../src/lib/progression.ts';
+import { starColor, streakColor } from '../src/lib/rewardColors.ts';
+
+test('the flame changes on each fifth streak day, including after a full palette cycle', () => {
+  assert.notDeepEqual(streakColor(0), streakColor(1));
+  assert.equal(streakColor(1), streakColor(4));
+  assert.equal(streakColor(1), streakColor(30));
+  for (let day = 1; day <= 365; day++) {
+    const color = streakColor(day);
+    assert.notDeepEqual(color, starColor);
+    assert.notDeepEqual(color, streakColor(0));
+    if (day % 5 === 0) assert.notDeepEqual(color, streakColor(day - 1));
+    else if (day > 1) assert.deepEqual(color, streakColor(day - 1));
+  }
+});
 
 test('home scenes switch exactly at levels 50 and 100 and stay unlocked', () => {
   for (const [xp, level, id, index, remaining] of [
@@ -11,8 +26,8 @@ test('home scenes switch exactly at levels 50 and 100 and stay unlocked', () => 
     [19599, 49, 'orchard', 0, 1],
     [19600, 50, 'harbor', 1, 20000],
     [39599, 99, 'harbor', 1, 1],
-    [39600, 100, 'skyCity', 2, 0],
-    [52000, 131, 'skyCity', 2, 0],
+    [39600, 100, 'skyCity', 2, 20000],
+    [52000, 131, 'skyCity', 2, 7600],
   ]) {
     const journey = journeyFromXp(xp);
     assert.equal(levelFromXp(xp), level);
@@ -25,7 +40,7 @@ test('each route segment fills from XP, including progress within a level', () =
   assert.equal(journeyFromXp(9800).progress, 0.5);
   assert.equal(journeyFromXp(19600).progress, 0);
   assert.equal(journeyFromXp(29600).progress, 0.5);
-  assert.equal(journeyFromXp(39600).progress, 1);
+  assert.equal(journeyFromXp(39600).progress, 0);
   assert.equal(journeyFromXp(40000).next, undefined);
 });
 
@@ -90,4 +105,83 @@ test('the toy rebounds on both sides, flexes independent joints and comes to res
     assert.ok(wall && floor && flexed && rest);
     assert.equal(p.vy, 0);
   }
+});
+
+test('the picture grows in ten stages in each location, then reaches a real ending', () => {
+  for (const [begin, finish] of [
+    [0, 19200],
+    [19600, 39200],
+    [39600, 59600],
+  ]) {
+    assert.equal(journeyFromXp(begin).stage, 0);
+    assert.equal(journeyFromXp(begin + 49).stageRemaining, 1);
+    assert.equal(journeyFromXp(begin + 50).stage, 1);
+    assert.equal(journeyFromXp(begin + 300).stage, 2);
+    assert.equal(journeyFromXp(finish - 1).stage, STAGE_COUNT - 1);
+    assert.equal(journeyFromXp(finish).stage, STAGE_COUNT);
+    assert.equal(journeyFromXp(finish).stageRemaining, 0);
+    for (let xp = begin; xp <= finish; xp += 100) {
+      const { stageProgress, progress } = journeyFromXp(xp);
+      assert.ok(stageProgress >= 0 && stageProgress <= 1 && progress >= 0 && progress <= 1);
+    }
+  }
+  assert.equal(journeyFromXp(90000).progress, 1);
+});
+
+test('one catch per upward toss, no points for taps, drops or rebounds', () => {
+  let round = grab(newGame);
+  assert.equal(grab(toss(round, 80, -800)).score, 0);
+  assert.equal(grab(trackToss(toss(round, 80, 50), 40, false, false)).score, 0);
+  for (let n = 1; n <= 4; n++) {
+    round = grab(trackToss(toss(round, 80, -800), 30, false, false));
+    assert.equal(round.score, n);
+    assert.equal(grab(round).score, n);
+  }
+  for (const wall of [true, false]) {
+    const hit = trackToss(toss(round, 20, -400), -30, wall, !wall);
+    assert.equal(hit.miss, wall ? 'wall' : 'floor');
+    assert.equal(hit.score, 4);
+    assert.equal(grab(hit).score, 0);
+  }
+});
+
+test('the held toy hangs down and can land over the bottom navigation', () => {
+  const p = newPlush();
+  p.originY = -35;
+  for (let i = 0; i < 180; i++) flex(p, 1 / 120, true);
+  assert.ok(p.pose.tall > 90 && p.pose.paw < -40 && p.pose.arm > 50);
+  assert.ok(p.pose.left < -10 && p.pose.right > 10);
+  p.y = 1000;
+  confine(p, 390, 844, 180);
+  const center = 844 / 2 + p.originY + p.y;
+  assert.ok(center > 750 && center < 790);
+});
+
+test('an actual toss can be caught before landing and side impacts end the round', () => {
+  const p = Object.assign(newPlush(), { vy: -760 });
+  let game = toss(grab(newGame), p.y, p.vy);
+  for (let i = 0; i < 60; i++) {
+    const hit = advance(p, 1 / 120, 390, 844, 184);
+    game = trackToss(game, p.y, hit.wall, hit.floor);
+  }
+  assert.equal(grab(game).score, 1);
+  p.vx = 2000;
+  for (let i = 0; i < 24; i++) {
+    const hit = advance(p, 1 / 120, 390, 844, 184);
+    game = trackToss(game, p.y, hit.wall, hit.floor);
+  }
+  assert.equal(game.miss, 'wall');
+});
+
+test('end of a flick keeps its momentum, but a deliberate pause drops straight down', () => {
+  const samples = [
+    { x: 160, y: 220, time: 5 },
+    { x: 10, y: 80, time: 100 },
+    { x: 5, y: 20, time: 160 },
+    { x: 5, y: 19, time: 180 },
+  ];
+  const flick = throwVelocity(samples, 190);
+  assert.ok(flick.vy < -700 && Math.abs(flick.vx) < 100);
+  assert.deepEqual(throwVelocity(samples, 300), { vx: 0, vy: 0 });
+  assert.deepEqual(throwVelocity([], 300), { vx: 0, vy: 0 });
 });
