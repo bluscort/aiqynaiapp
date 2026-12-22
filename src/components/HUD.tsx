@@ -1,4 +1,4 @@
-import { Glass, GlassPressable } from '@/components/Glass';
+import { GlassPressable } from '@/components/Glass';
 import { router } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -32,9 +32,7 @@ function Stat({ value, kind, onPress }: { value: number; onPress?: () => void; k
           <RewardCount kind={kind} value={value} />
         </GlassPressable>
       ) : (
-        <Glass style={styles.statPill}>
-          <RewardCount kind={kind} value={value} />
-        </Glass>
+        <RewardCount kind={kind} value={value} />
       )}
     </Animated.View>
   );
@@ -79,8 +77,8 @@ export function HUD() {
       </GlassPressable>
 
       <View style={styles.stats}>
-        <Stat kind="stars" value={coins} onPress={() => router.push('/shop?tab=stars')} />
         <Stat kind="streak" value={streak} />
+        <Stat kind="stars" value={coins} onPress={() => router.push('/shop?tab=stars')} />
       </View>
     </View>
   );
@@ -110,7 +108,7 @@ const useStyles = themed((c) =>
     who: { flexShrink: 1 },
     name: { color: c.text, fontWeight: '600', fontSize: 13 },
     level: { color: c.muted, fontWeight: '600', fontSize: 11, marginTop: -1 },
-    stats: { marginLeft: 'auto', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 6 },
+    stats: { marginLeft: 'auto', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 14 },
     statPill: {
       height: 40,
       paddingHorizontal: 12,

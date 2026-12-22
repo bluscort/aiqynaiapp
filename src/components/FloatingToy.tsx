@@ -67,6 +67,7 @@ export function FloatingToy({
           thinking={thinking}
           tumbling={active}
           joints={toy.joints}
+          idlePose={toy.idlePose}
           chatProgress={chatProgress}
           onPress={toy.registerTap}
           onLongPress={__DEV__ && !active ? changeMood : undefined}

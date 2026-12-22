@@ -3,7 +3,7 @@ import { newGame, grab, toss, trackToss, throwVelocity } from '../src/lib/catchG
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BATTLE_MS, startDuel, stepDuel } from '../src/lib/duel.ts';
-import { newPlush, jolt, advance, flex, confine } from '../src/lib/plush.ts';
+import { newPlush, jolt, advance, flex, confine, gripAt, hang, pinOffset } from '../src/lib/plush.ts';
 import { journeyFromXp, levelFromXp, STAGE_COUNT } from '../src/lib/progression.ts';
 import { starColor, streakColor } from '../src/lib/rewardColors.ts';
 import { STATIC_QUESTIONS } from '../src/data/questions.ts';
@@ -151,8 +151,10 @@ test('the held toy hangs down and can land over the bottom navigation', () => {
   const p = newPlush();
   p.originY = -35;
   for (let i = 0; i < 180; i++) flex(p, 1 / 120, true);
-  assert.ok(p.pose.tall > 90 && p.pose.paw < -40 && p.pose.arm > 50);
-  assert.ok(p.pose.left < -10 && p.pose.right > 10);
+  const paw = pinOffset(p, { part: 'paw', u: -50, v: 39 }, 400);
+  const arm = pinOffset(p, { part: 'arm', u: 74, v: -37 }, 400);
+  assert.ok(p.pose.tall > 90 && paw.y > 100 && arm.y > 105, 'both arms should dangle by the belly');
+  assert.ok(p.pose.left > p.pose.right, 'the feet stay apart');
   p.y = 1000;
   confine(p, 390, 844, 180);
   const center = 844 / 2 + p.originY + p.y;
@@ -188,25 +190,79 @@ test('end of a flick keeps its momentum, but a deliberate pause drops straight d
   assert.deepEqual(throwVelocity([], 300), { vx: 0, vy: 0 });
 });
 
-test('a dropped toy folds onto either side at the physical screen edge, then unfolds when picked up', () => {
+test('either hand, foot or ear stays under the finger, including a catch mid-turn', () => {
+  const tips = [
+    ['paw', -50, 39], ['arm', 74, -37], ['tall', 29, -71], ['floppy', -62, 60],
+    ['left', -22, 45], ['right', 23, 45],
+  ];
+  for (const spin of [0, 2.37, -2.36]) {
+    for (const [part, u, v] of tips) {
+      const p = Object.assign(newPlush(), { x: 6, y: -12, spin });
+      p.pose.arm = -48; // waving, not the relaxed arm angle
+      p.pose.head = -7;
+      const tip = pinOffset(p, { part, u, v }, 190);
+      const pin = gripAt(p, p.x + tip.x, p.y + tip.y, 190);
+      assert.equal(pin.part, part);
+      assert.ok(Math.abs(pin.u - u) < 1e-6 && Math.abs(pin.v - v) < 1e-6);
+      for (let i = 0; i < 280; i++) {
+        pin.x = 18 * Math.sin(Math.min(i, 60) / 20);
+        pin.y = -Math.min(i, 90);
+        hang(p, pin, 1 / 120, 402, 874, 190);
+        const offset = pinOffset(p, pin, 190);
+        assert.ok(Math.hypot(p.x + offset.x - pin.x, p.y + offset.y - pin.y) < 1e-5, part);
+      }
+      assert.ok(p.y > pin.y + 50, 'torso should hang below ' + part);
+      if (part === 'left' || part === 'right') assert.ok(Math.cos(p.spin) < -0.9);
+      if (part === 'paw' || part === 'arm') assert.ok(Math.abs(Math.sin(p.spin)) > 0.8);
+      if (part === 'tall' || part === 'floppy') assert.ok(Math.cos(p.spin) > 0.8);
+    }
+  }
+});
+
+test('setting the toy down transfers its weight before release, without a second collapse', () => {
+  for (const x of [-6, 6]) {
+    const p = newPlush();
+    const pin = gripAt(p, x, -18, 190);
+    assert.equal(pin.part, 'head');
+    for (let i = 0; i < 300; i++) {
+      pin.y = Math.min(425, i * 3.5);
+      hang(p, pin, 1 / 120, 402, 874, 190);
+    }
+    assert.ok(Math.abs(Math.cos(p.spin)) < 0.25);
+    const { spin, y } = p;
+    for (let i = 0; i < 120; i++) {
+      if (advance(p, 1 / 120, 402, 874, 190).resting) break;
+      assert.ok(Math.abs(p.spin - spin) < 0.05);
+      assert.ok(Math.abs(p.y - y) < 2);
+    }
+  }
+});
+
+test('a landing rolls onto the screen edge without a spin reset or folding the upper arm', () => {
   const sides = new Set();
   for (const [width, height, size] of [[375, 667, 118], [393, 852, 185], [430, 932, 196]]) {
     for (const vx of [-400, 0, 400]) {
-      const p = Object.assign(newPlush(), { vx, vy: 1250, omega: (vx + 350) / 130, originY: -46 });
+      const p = Object.assign(newPlush(), { vx, vy: 1250, spin: 2 * Math.PI, omega: (vx + 350) / 130, originY: -46, shoes: vx !== 0 });
       let resting = false;
-      for (let i = 0; i < 600 && !resting; i++) resting = advance(p, 1 / 120, width, height, size).resting;
+      for (let i = 0; i < 600 && !resting; i++) {
+        const spin = p.spin;
+        resting = advance(p, 1 / 120, width, height, size).resting;
+        assert.ok(Math.abs(p.spin - spin) < 0.12, 'continuous turn even past 360 degrees');
+      }
       assert.ok(resting);
       assert.ok(Math.abs(Math.cos(p.spin)) < 0.25);
-      sides.add(Math.sign(p.spin));
+      const side = Math.sign(Math.sin(p.spin));
+      sides.add(side);
       const gap = (height / 2 - p.originY - p.y) * 400 / size;
-      assert.ok(gap > 78 && gap < 85, 'body and head should touch the floor');
+      assert.ok(gap > 78 && gap < 90, 'body and head should touch the floor');
       assert.equal(p.y, confine(p, width, height, size).maxY);
-      assert.ok(Math.abs(p.pose.left - p.pose.right) > 8);
-      assert.ok(Math.abs(p.pose.arm - p.pose.paw) > 120);
-      p.landing = p.spin = 0;
-      for (let i = 0; i < 180; i++) flex(p, 1 / 120, true);
-      assert.ok(Math.abs(p.pose.fold) < 0.01);
-      assert.ok(p.pose.left < 0 && p.pose.right > 0);
+      assert.ok(Math.abs(p.pose.left - p.pose.right) < 8, 'the shoes do not cross');
+      assert.ok(Math.abs(side > 0 ? p.pose.paw : p.pose.arm) < 3);
+      const pin = gripAt(p, p.x, p.y, size);
+      pin.y = 0;
+      for (let i = 0; i < 180; i++) hang(p, pin, 1 / 120, width, height, size);
+      assert.equal(p.grounded, 0);
+      assert.ok(Math.abs(p.y) < 1 && Math.cos(p.spin) > 0.99);
     }
   }
   assert.equal(sides.size, 2);

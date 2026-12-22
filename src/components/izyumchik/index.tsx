@@ -4,6 +4,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
+  useAnimatedReaction,
   useAnimatedStyle,
   useDerivedValue,
   useReducedMotion,
@@ -16,7 +17,7 @@ import Animated, {
 import { SvgXml } from 'react-native-svg';
 import { useT } from '@/i18n';
 import type { Mood } from '@/lib/mascot';
-import type { PlushPose } from '@/lib/plush';
+import { pivots, type PlushPose } from '@/lib/plush';
 import { useUserStore } from '@/store/userStore';
 import type { Outfit } from '@/lib/wardrobe';
 import { dressLayers } from './wardrobeArt';
@@ -31,6 +32,7 @@ interface Props {
   thinking?: boolean;
   tumbling?: boolean;
   joints?: SharedValue<PlushPose>;
+  idlePose?: SharedValue<PlushPose & { lift: number }>;
   fighter?: 'user' | 'bot';
   /** Positive on the punch, negative on the recoil. */
   strike?: SharedValue<number>;
@@ -52,6 +54,7 @@ export const Izyumchik = memo(function Izyumchik({
   thinking,
   tumbling,
   joints,
+  idlePose,
   fighter,
   strike,
   chatProgress,
@@ -84,9 +87,9 @@ export const Izyumchik = memo(function Izyumchik({
         ...base,
         y: 0,
         tilt: p.head,
-        arm: 48 + p.arm,
+        arm: pivots.arm[2] + p.arm,
         paw: p.paw,
-        tall: 9 + p.tall,
+        tall: pivots.tall[2] + p.tall,
         floppy: p.floppy,
         left: p.left,
         right: p.right,
@@ -111,8 +114,19 @@ export const Izyumchik = memo(function Izyumchik({
     }
     return { ...base, left: base.legs, right: -base.legs };
   });
+  // Pick up the exact wave and bounce frame that the finger landed on.
+  useAnimatedReaction(
+    () => (idlePose && !tumbling ? pose.value : null),
+    (v) => {
+      if (!idlePose || !v) return;
+      idlePose.value = {
+        lift: unit * v.y, head: v.tilt, tall: v.tall - pivots.tall[2], floppy: v.floppy,
+        paw: v.paw, arm: v.arm - pivots.arm[2], left: v.left, right: v.right, flinch: 0,
+      };
+    },
+  );
   const lift = useAnimatedStyle(() => ({
-    transform: [{ translateY: unit * pose.value.y }, { scale: press.value }],
+    transform: [{ translateY: unit * pose.value.y }, { scale: tumbling ? 1 : press.value }],
   }));
   const shadow = useAnimatedStyle(() => ({
     opacity: tumbling || fighter ? 0 : pose.value.shadowOpacity,
@@ -122,11 +136,9 @@ export const Izyumchik = memo(function Izyumchik({
   const left = useAnimatedStyle(() => ({ transform: [{ rotate: `${pose.value.left}deg` }] }));
   const right = useAnimatedStyle(() => ({ transform: [{ rotate: `${pose.value.right}deg` }] }));
   const paw = useAnimatedStyle(() => ({
-    zIndex: tumbling && (joints?.value.fold ?? 0) > 0.5 ? 1 : 0,
     transform: [{ rotate: `${pose.value.paw}deg` }],
   }));
   const wave = useAnimatedStyle(() => ({
-    zIndex: tumbling && (joints?.value.fold ?? 0) < -0.5 ? 1 : 0,
     transform: [{ rotate: `${pose.value.arm}deg` }, { scaleX: 1 + 0.45 * Math.max(0, strike?.value ?? 0) }],
   }));
   const head = useAnimatedStyle(() => ({
@@ -205,17 +217,17 @@ export const Izyumchik = memo(function Izyumchik({
 });
 
 // Anchor each joint in the same coordinate system as the SVG.
-const joint = (x: number, y: number) => ({
+const joint = ([x, y]: number[]) => ({
   ...StyleSheet.absoluteFill,
-  transformOrigin: `${x / 4}% ${y / 4}%`,
+  transformOrigin: `${50 + x / 4}% ${50 + y / 4}%`,
 });
 const styles = StyleSheet.create({
   layer: StyleSheet.absoluteFill,
-  left: joint(178, 310),
-  right: joint(222, 310),
-  paw: joint(155, 246),
-  wave: joint(240, 245),
-  head: joint(200, 180),
-  floppy: joint(148, 112),
-  tall: joint(216, 106),
+  left: joint(pivots.left),
+  right: joint(pivots.right),
+  paw: joint(pivots.paw),
+  wave: joint(pivots.arm),
+  head: joint(pivots.head),
+  floppy: joint(pivots.floppy),
+  tall: joint(pivots.tall),
 });
