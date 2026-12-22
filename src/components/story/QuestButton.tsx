@@ -2,12 +2,12 @@ import { useColors } from '@/theme';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { StyleSheet, Text } from 'react-native';
-import { GlassPressable } from '../Glass';
+import { Control } from '@/components/Control';
 
 export function QuestButton({ label, onPress, fight = false }: { label: string; onPress: () => void; fight?: boolean }) {
   const c = useColors();
   return (
-    <GlassPressable
+    <Control
       tone="primary"
       onPress={() => {
         void Haptics.selectionAsync();
@@ -18,7 +18,7 @@ export function QuestButton({ label, onPress, fight = false }: { label: string; 
       <Ionicons name={fight ? 'flash' : 'book-outline'} size={19} color={c.primaryText} />
       <Text style={[styles.label, { color: c.primaryText }]}>{label}</Text>
       <Ionicons name="chevron-forward" size={17} color={c.primaryText} />
-    </GlassPressable>
+    </Control>
   );
 }
 

@@ -1,12 +1,12 @@
-import { GlassPressable } from '@/components/Glass';
+import { Control } from '@/components/Control';
 import { Ionicons } from '@expo/vector-icons';
 import Slider from '@react-native-community/slider';
-import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, Share, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { IntlMatcher } from '@/components/IntlMatcher';
+import { ChoicePlan } from '@/components/ChoicePlan';
 import { Card, Chip, Label, PrimaryButton, Segmented } from '@/components/ui';
 import { COMBOS } from '@/data/combos';
 import { resolveTarget } from '@/data/target';
@@ -32,10 +32,10 @@ function ProgramRow({ item }: { item: ScoredProgram }) {
   return (
     <View style={styles.programRow}>
       <View style={styles.flex}>
-        <Text style={styles.programUni} numberOfLines={1}>
+        <Text style={styles.programUni}>
           {item.university.short[lang]} · {item.program.gop}
         </Text>
-        <Text style={styles.programName} numberOfLines={1}>
+        <Text style={styles.programName}>
           {item.program.name[lang]}
         </Text>
         <Text style={styles.programMeta}>
@@ -48,7 +48,7 @@ function ProgramRow({ item }: { item: ScoredProgram }) {
   );
 }
 
-export function MatcherScreen() {
+export function MatcherScreen({ bottomInset }: { bottomInset: number }) {
   const colors = useColors();
   const styles = useStyles();
   const t = useT();
@@ -57,30 +57,13 @@ export function MatcherScreen() {
   const setMatcher = useUserStore((s) => s.setMatcher);
   const targetUniId = useUserStore((s) => s.targetUniId);
   const [plan, setPlan] = useState<MatchPlan | null>(null);
-  const [copied, setCopied] = useState(false);
 
   // Inputs changed after calculating: results are stale, hide them until recalculated.
   useEffect(() => setPlan(null), [input.score, input.combo, input.rural, input.social]);
 
-  useEffect(() => {
-    if (!copied) return;
-    const id = setTimeout(() => setCopied(false), 1800);
-    return () => clearTimeout(id);
-  }, [copied]);
-
   const calculate = () => {
     setPlan(buildPlan(input, targetUniId));
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-  };
-
-  const copy = async () => {
-    if (!plan) return;
-    await Clipboard.setStringAsync(formatPlan(plan, input, lang));
-    setCopied(true);
-  };
-
-  const share = () => {
-    if (plan) void Share.share({ message: formatPlan(plan, input, lang) });
   };
 
   const setScore = (score: number) => setMatcher({ score: Math.max(0, Math.min(MAX_SCORE, Math.round(score))) });
@@ -98,7 +81,7 @@ export function MatcherScreen() {
   const targetShort = resolveTarget(targetUniId, lang).short;
 
   return (
-    <ScrollView style={styles.flex} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+    <ScrollView style={styles.flex} contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 20 }]} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <Text style={styles.title}>{t('matcherTitle')}</Text>
       <Text style={styles.subtitle}>
         {exam === 'unt' ? t('matcherSub') : t('matcherSubIntl', { exam: EXAM_LABEL[exam] })}
@@ -111,15 +94,15 @@ export function MatcherScreen() {
           options={EXAMS.map((e) => ({ value: e, label: e === 'unt' ? t('examUnt') : e === 'toefl' ? 'TOEFL' : EXAM_LABEL[e] }))}
         />
         {input.exam === null ? (
-          <Text style={styles.examHint} numberOfLines={2}>
+          <Text style={styles.examHint}>
             {t('matcherAutoHint', { uni: targetShort })}
           </Text>
         ) : (
           <View style={styles.examHintRow}>
-            <Text style={styles.examHint}>{t('matcherManualHint')} · </Text>
-            <GlassPressable onPress={() => setMatcher({ exam: null })} hitSlop={8} accessibilityRole="button">
-              <Text style={[styles.examHint, styles.examReset]}>{t('matcherResetAuto')}</Text>
-            </GlassPressable>
+            <Text style={styles.manualHint}>{t('matcherManualHint')}</Text>
+            <Control onPress={() => setMatcher({ exam: null })} style={styles.resetButton} hitSlop={4}>
+              <Text style={styles.examReset}>{t('matcherResetAuto')}</Text>
+            </Control>
           </View>
         )}
       </View>
@@ -131,18 +114,19 @@ export function MatcherScreen() {
           <Card style={styles.gap}>
             <Label>{t('untScore')}</Label>
             <View style={styles.scoreRow}>
-              <GlassPressable onPress={() => setScore(input.score - 1)} style={styles.stepBtn} hitSlop={6}>
+              <Control onPress={() => setScore(input.score - 1)} style={styles.stepBtn} hitSlop={6}>
                 <Ionicons name="remove" size={20} color={colors.text} />
-              </GlassPressable>
-              <Text style={styles.score}>
+              </Control>
+              <Text style={styles.score} numberOfLines={1} adjustsFontSizeToFit>
                 {input.score}
                 <Text style={styles.scoreMax}> / {MAX_SCORE}</Text>
               </Text>
-              <GlassPressable onPress={() => setScore(input.score + 1)} style={styles.stepBtn} hitSlop={6}>
+              <Control onPress={() => setScore(input.score + 1)} style={styles.stepBtn} hitSlop={6}>
                 <Ionicons name="add" size={20} color={colors.text} />
-              </GlassPressable>
+              </Control>
             </View>
             <Slider
+              style={styles.slider}
               minimumValue={0}
               maximumValue={MAX_SCORE}
               step={1}
@@ -157,7 +141,7 @@ export function MatcherScreen() {
             <Label>{t('profileSubjects')}</Label>
             <View style={styles.chips}>
               {COMBOS.map((c) => (
-                <Chip key={c.id} label={c.short[lang]} active={input.combo === c.id} onPress={() => setMatcher({ combo: c.id })} />
+                <Chip paired key={c.id} label={c.short[lang]} active={input.combo === c.id} onPress={() => setMatcher({ combo: c.id })} />
               ))}
             </View>
 
@@ -186,7 +170,7 @@ export function MatcherScreen() {
                 TIERS.map(({ tier, label, icon }) => {
                   const items = plan[tier];
                   return (
-                    <Card key={tier} style={[styles.tierCard, { borderColor: colors.tiers[tier] }]}>
+                    <Card key={tier} style={styles.tierCard}>
                       <View style={styles.tierHeader}>
                         <Ionicons name={icon} size={18} color={colors.tiers[tier]} />
                         <Text style={[styles.tierTitle, { color: colors.tiers[tier] }]}>{t(label)}</Text>
@@ -201,26 +185,16 @@ export function MatcherScreen() {
                 })}
 
               {plan.choices.length > 0 && (
-                <Card style={styles.finalCard}>
-                  <Label>{t('finalPlan')}</Label>
-                  {plan.choices.map((c, i) => (
-                    <View key={c.program.id} style={styles.choiceRow}>
-                      <Text style={styles.choiceIndex}>{i + 1}</Text>
-                      <View style={[styles.tierBadge, { backgroundColor: `${colors.tiers[c.tier]}26` }]}>
-                        <Text style={[styles.tierBadgeText, { color: colors.tiers[c.tier] }]}>{c.tier.toUpperCase()}</Text>
-                      </View>
-                      <Text style={styles.choiceText} numberOfLines={2}>
-                        {c.university.short[lang]} — {c.program.gop} {c.program.name[lang]}
-                      </Text>
-                      <Text style={styles.choiceProb}>{pct(c.probability)}</Text>
-                    </View>
-                  ))}
-                  {!plan.hasSafety && <Text style={styles.warnInline}>{t('noSafety')}</Text>}
-                  <View style={styles.exportRow}>
-                    <PrimaryButton label={copied ? t('copied') : t('copy')} onPress={() => void copy()} tone="ghost" style={styles.flex} />
-                    <PrimaryButton label={t('share')} onPress={share} tone="ghost" style={styles.flex} />
-                  </View>
-                </Card>
+                <ChoicePlan
+                  choices={plan.choices.map((c) => ({
+                    id: c.program.id,
+                    name: `${c.university.short[lang]} — ${c.program.gop} ${c.program.name[lang]}`,
+                    tier: c.tier,
+                    probability: c.probability,
+                  }))}
+                  hasSafety={plan.hasSafety}
+                  message={formatPlan(plan, input, lang)}
+                />
               )}
 
               <Text style={styles.disclaimer}>{t('disclaimer')}</Text>
@@ -234,14 +208,17 @@ export function MatcherScreen() {
 
 const useStyles = themed(colors => StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32 },
+  content: { paddingHorizontal: 16, paddingTop: 8 },
   title: { color: colors.text, fontSize: 26, fontWeight: '800' },
   subtitle: { color: colors.muted, fontSize: 14, marginTop: 4 },
   gap: { marginTop: 16 },
-  examHintRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
-  examHint: { color: colors.muted, fontSize: 12, marginTop: 8, paddingHorizontal: 4 },
-  examReset: { color: colors.accent, fontWeight: '700', paddingHorizontal: 0 },
-  scoreRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
+  slider: { width: '100%', minHeight: 40, overflow: 'hidden' },
+  examHintRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginTop: 10 },
+  examHint: { color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 10, paddingHorizontal: 4 },
+  manualHint: { color: colors.muted, fontSize: 12, lineHeight: 17, paddingLeft: 4 },
+  resetButton: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.md },
+  examReset: { fontSize: 12, lineHeight: 17, color: colors.accent, fontWeight: '700', textAlign: 'center' },
+  scoreRow: { gap: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 },
   stepBtn: {
     width: 38,
     height: 38,
@@ -249,39 +226,24 @@ const useStyles = themed(colors => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  score: { color: colors.text, fontSize: 40, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  score: { flexShrink: 1, textAlign: 'center', color: colors.text, fontSize: 40, fontWeight: '800', fontVariant: ['tabular-nums'] },
   scoreMax: { color: colors.faint, fontSize: 18, fontWeight: '600' },
   divider: { height: 1, backgroundColor: colors.border, marginVertical: 14 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 4 },
   toggleLabel: { color: colors.text, fontSize: 15, flex: 1, paddingRight: 12 },
   results: { marginTop: 20, gap: 12 },
-  warning: {
-    padding: 14,
-    borderRadius: radius.md,
-    backgroundColor: colors.wrong.bg,
-    borderWidth: 2,
-    borderColor: colors.red,
-  },
+  warning: { backgroundColor: colors.wrong.bg, padding: 16, borderRadius: 18 },
   warningText: { color: colors.text, fontSize: 14, lineHeight: 20 },
   tierCard: { gap: 10 },
   tierHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tierTitle: { fontSize: 14, fontWeight: '800' },
+  tierTitle: { flex: 1, fontSize: 14, lineHeight: 20, fontWeight: '800' },
   empty: { color: colors.faint, fontSize: 13 },
-  programRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  programUni: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  programName: { color: colors.muted, fontSize: 13, marginTop: 1 },
-  programMeta: { color: colors.faint, fontSize: 12, marginTop: 2 },
+  programRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 5 },
+  programUni: { color: colors.text, fontSize: 15, lineHeight: 20, fontWeight: '700' },
+  programName: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 3 },
+  programMeta: { color: colors.faint, fontSize: 12, lineHeight: 17, marginTop: 4 },
   note: { color: colors.accent, fontSize: 11, marginTop: 3 },
-  prob: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  finalCard: { gap: 10 },
-  choiceRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  choiceIndex: { color: colors.faint, fontSize: 14, fontWeight: '800', width: 14 },
-  tierBadge: { paddingHorizontal: 7, paddingVertical: 3, borderRadius: 6, minWidth: 62, alignItems: 'center' },
-  tierBadgeText: { fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
-  choiceText: { color: colors.text, fontSize: 13, flex: 1 },
-  choiceProb: { color: colors.muted, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  warnInline: { color: colors.accent, fontSize: 12, lineHeight: 17 },
-  exportRow: { flexDirection: 'row', gap: 10, marginTop: 4 },
+  prob: { fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
   disclaimer: { color: colors.faint, fontSize: 11, lineHeight: 16, textAlign: 'center', paddingHorizontal: 8 },
 }));

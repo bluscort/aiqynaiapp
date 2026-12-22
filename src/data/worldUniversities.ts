@@ -398,8 +398,15 @@ export function findMentionedCountry(text: string): { code: string; name: string
 const fmtUsd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 const fmtRange = (r: [number, number]) => (r[0] === r[1] ? fmtUsd(r[0]) : `${fmtUsd(r[0])}–${fmtUsd(r[1])}`);
 
-export function formatRanks(u: WorldUniversity): string {
-  return [u.qs && `QS #${u.qs}`, u.the && `THE #${u.the}`, u.arwu && `ARWU #${u.arwu}`].filter(Boolean).join(' · ');
+export function formatRanks(u: WorldUniversity, layout: 'inline' | 'card' = 'inline'): string {
+  // On cards keep each ranking together, including ranges, when the line wraps.
+  const rank = (label: string, value: string) => {
+    if (!value) return '';
+    return layout === 'card' ? `${label}\u00a0#${value.replace(/-/g, '\u2011')}` : `${label} #${value}`;
+  };
+  return [rank('QS', u.qs), rank('THE', u.the), rank('ARWU', u.arwu)]
+    .filter(Boolean)
+    .join(layout === 'card' ? '\u2003' : ' · ');
 }
 
 export function locationLabel(u: WorldUniversity, lang: Lang): string {

@@ -1,4 +1,4 @@
-import { Glass, GlassPressable } from '@/components/Glass';
+import { Control } from '@/components/Control';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
@@ -102,9 +102,9 @@ export default function DailyQuiz() {
   return (
     <View style={[styles.root, { paddingTop: insets.top + 8 }]}>
       <View style={styles.header}>
-        <GlassPressable onPress={close} hitSlop={12} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel={t('close')}>
+        <Control onPress={close} hitSlop={12} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel={t('close')}>
           <Ionicons name="close" size={22} color={colors.text} />
-        </GlassPressable>
+        </Control>
         <Text style={styles.headerTitle}>{hardcore ? t('reviveTitle') : t('dailyTitle')}</Text>
         <View style={styles.closeBtn} />
       </View>
@@ -134,32 +134,31 @@ export default function DailyQuiz() {
               const showCorrect = answered && i === q.answer;
               const showWrong = answered && i === selected && !isCorrect;
               return (
-                <GlassPressable
+                <Control
                   key={i}
                   onPress={() => choose(i)}
                   disabled={answered}
+                  tone={showCorrect ? 'correct' : showWrong ? 'wrong' : 'plain'}
                   style={({ pressed }) => [
                     styles.option,
                     pressed && styles.optionPressed,
-                    showCorrect && styles.optionCorrect,
-                    showWrong && styles.optionWrong,
-                    answered && !showCorrect && !showWrong && { opacity: 0.45 },
+                    answered && !showCorrect && !showWrong && { opacity: 0.68 },
                   ]}
                 >
-                  <View style={[styles.badge, { backgroundColor: tile.bg, borderColor: tile.border }]}>
+                  <View style={[styles.badge, { backgroundColor: tile.bg }]}>
                     <Text style={[styles.badgeText, { color: tile.ink }]}>{tile.letter}</Text>
                   </View>
                   <Text style={styles.optionText}>{option}</Text>
                   {showCorrect && <Ionicons name="checkmark-circle" size={22} color={colors.green} />}
                   {showWrong && <Ionicons name="close-circle" size={22} color={colors.red} />}
-                </GlassPressable>
+                </Control>
               );
             })}
           </View>
         </Animated.View>
 
         {answered && (
-          <Animated.View entering={FadeInDown.duration(250)} ><Glass style={styles.feedback}>
+          <Animated.View entering={FadeInDown.duration(250)} style={styles.feedback}>
             <Text style={[styles.feedbackTitle, { color: isCorrect ? colors.green : colors.red }]}>
               {isCorrect ? t('correct') : t('wrong', { a: text.options[q.answer]! })}
             </Text>
@@ -169,7 +168,7 @@ export default function DailyQuiz() {
                 {text.explain}
               </Text>
             )}
-          </Glass></Animated.View>
+          </Animated.View>
         )}
       </ScrollView>
 
@@ -196,19 +195,19 @@ const useStyles = themed(colors => StyleSheet.create({
   question: { color: colors.text, fontSize: 20, lineHeight: 28, fontWeight: '700' },
   options: { gap: 10, marginTop: 18 },
   option: {
+    borderWidth: 1.5,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     padding: 12,
     borderRadius: radius.md,
-    },
+  },
   optionPressed: { opacity: 0.8 },
-  optionCorrect: { borderWidth: 1.5, borderColor: colors.correct.border, backgroundColor: colors.correct.bg },
-  optionWrong: { borderWidth: 1.5, borderColor: colors.wrong.border, backgroundColor: colors.wrong.bg },
-  badge: { width: 32, height: 32, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   badgeText: { fontSize: 14, fontWeight: '800' },
   optionText: { color: colors.text, fontSize: 16, flex: 1, fontWeight: '600' },
   feedback: {
+    backgroundColor: colors.surface,
     marginTop: 16,
     padding: 14,
     borderRadius: radius.md,

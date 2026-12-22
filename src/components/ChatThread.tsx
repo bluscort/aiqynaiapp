@@ -1,4 +1,4 @@
-import { Glass, GlassPressable } from '@/components/Glass';
+import { Control } from '@/components/Control';
 import { useRef } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { KeyboardChatScrollView, type KeyboardChatScrollViewRef } from 'react-native-keyboard-controller';
@@ -26,12 +26,14 @@ const AT_END_SLOP = 80;
  */
 export function ChatThread({
   messages,
-  topInset,
+  bottomInset,
+  drafting,
   keyboardOffset,
   onSuggestion,
 }: {
   messages: ChatMessage[];
-  topInset: number;
+  bottomInset: number;
+  drafting: boolean;
   /** Same offset the composer uses: keyboard height minus what sits below the list. */
   keyboardOffset: number;
   onSuggestion: (text: string) => void;
@@ -66,8 +68,9 @@ export function ChatThread({
     <KeyboardChatScrollView
       ref={scrollRef}
       offset={keyboardOffset}
+      keyboardLiftBehavior={messages.length ? 'whenAtEnd' : 'never'}
       style={styles.flex}
-      contentContainerStyle={[styles.content, { paddingTop: topInset }]}
+      contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 14 }]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       onContentSizeChange={followContent}
@@ -79,17 +82,19 @@ export function ChatThread({
         <View style={styles.intro}>
           <Text style={styles.introText}>{t('chatHello')}</Text>
           {!isAIConfigured && <Text style={styles.demo}>{t('demoMode')}</Text>}
-          <View style={styles.suggestions}>
-            {(['sugg1', 'sugg2', 'sugg3', 'sugg4'] as const).map((key) => (
-              <GlassPressable
-                key={key}
-                onPress={() => onSuggestion(t(key))}
-                style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}
-              >
-                <Text style={styles.suggestionText}>{t(key)}</Text>
-              </GlassPressable>
-            ))}
-          </View>
+          {!drafting && (
+            <View style={styles.suggestions}>
+              {(['sugg1', 'sugg2', 'sugg3', 'sugg4'] as const).map((key) => (
+                <Control
+                  key={key}
+                  onPress={() => onSuggestion(t(key))}
+                  style={({ pressed }) => [styles.suggestion, pressed && styles.pressed]}
+                >
+                  <Text style={styles.suggestionText}>{t(key)}</Text>
+                </Control>
+              ))}
+            </View>
+          )}
         </View>
       ) : (
         messages.map((m, i) => {
@@ -100,19 +105,17 @@ export function ChatThread({
             <Animated.View
               key={m.id}
               entering={FadeIn.duration(180)}
-              style={[mine ? styles.mine : styles.theirs, sameAsPrev ? styles.grouped : styles.spaced, m.error && styles.error]}
+              style={[styles.bubble, mine ? styles.mine : styles.theirs, sameAsPrev ? styles.grouped : styles.spaced, m.error && styles.error]}
             >
-              <Glass tone={mine ? 'primary' : 'plain'} style={styles.bubble}>
-                {!mine && m.pending && m.text.length === 0 ? (
-                  <ActivityIndicator size="small" color={c.muted} style={styles.typing} />
-                ) : mine ? (
-                  <Text style={styles.mineText} selectable>
-                    {m.text}
-                  </Text>
-                ) : (
-                  <RichText text={m.text} style={styles.theirsText} />
-                )}
-              </Glass>
+              {!mine && m.pending && m.text.length === 0 ? (
+                <ActivityIndicator size="small" color={c.muted} style={styles.typing} />
+              ) : mine ? (
+                <Text style={styles.mineText} selectable>
+                  {m.text}
+                </Text>
+              ) : (
+                <RichText text={m.text} style={styles.theirsText} />
+              )}
             </Animated.View>
           );
         })
@@ -124,7 +127,7 @@ export function ChatThread({
 const useStyles = themed((c) =>
   StyleSheet.create({
     flex: { flex: 1 },
-    content: { paddingHorizontal: 12, paddingBottom: 10 },
+    content: { paddingHorizontal: 12 },
     intro: { alignItems: 'center', paddingTop: 8, gap: 10, paddingHorizontal: 4 },
     introText: { color: c.text, fontWeight: '700', fontSize: 15, lineHeight: 21, textAlign: 'center', maxWidth: 320 },
     demo: {
@@ -135,17 +138,17 @@ const useStyles = themed((c) =>
       textTransform: 'uppercase',
     },
     suggestions: { width: '100%', gap: 8, marginTop: 6 },
-    suggestion: { backgroundColor: c.glass, paddingHorizontal: 16, paddingVertical: 14, borderRadius: radius.lg },
+    suggestion: { paddingHorizontal: 16, paddingVertical: 14, borderRadius: radius.lg },
     pressed: { opacity: 0.7 },
     suggestionText: { color: c.text, fontWeight: '500', fontSize: 15 },
-    bubble: { backgroundColor: c.glass, paddingHorizontal: 16, paddingVertical: 11, borderRadius: 21 },
+    bubble: { paddingHorizontal: 16, paddingVertical: 11, borderRadius: 21 },
     spaced: { marginTop: 12 },
     grouped: { marginTop: 4 },
-    mine: { alignSelf: 'flex-end', maxWidth: '82%' },
-    theirs: { alignSelf: 'flex-start', maxWidth: '90%' },
-    error: { borderColor: c.red, borderRadius: 21, borderWidth: 1 },
+    mine: { alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: c.outgoing },
+    theirs: { alignSelf: 'flex-start', maxWidth: '90%', backgroundColor: c.surface },
+    error: { borderColor: c.red, borderWidth: 1 },
     typing: { paddingVertical: 2, paddingHorizontal: 6 },
-    mineText: { color: c.primaryText, fontSize: 16, lineHeight: 21 },
+    mineText: { color: '#FFFFFF', fontSize: 16, lineHeight: 21 },
     theirsText: { color: c.text, fontSize: 16, lineHeight: 22 },
   }),
 );

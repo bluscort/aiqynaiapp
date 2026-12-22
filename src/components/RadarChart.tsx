@@ -11,7 +11,7 @@ interface Axis {
 export function RadarChart({ axes, size = 280 }: { axes: Axis[]; size?: number }) {
   const colors = useColors();
   const c = size / 2;
-  const r = size / 2 - 34;
+  const r = size / 2 - 40;
   const max = Math.max(1, ...axes.map((a) => a.value));
   const n = axes.length;
   const angle = (i: number) => -Math.PI / 2 + (i * 2 * Math.PI) / n;
@@ -20,7 +20,7 @@ export function RadarChart({ axes, size = 280 }: { axes: Axis[]; size?: number }
   const shape = axes.map((a, i) => point(i, Math.max(0.04, a.value / max)).join(',')).join(' ');
 
   return (
-    <Svg width={size} height={size}>
+    <Svg width={size} height={size} style={{ maxWidth: '100%' }} viewBox={`0 0 ${size} ${size}`}>
       {[0.25, 0.5, 0.75, 1].map((k) => (
         <Polygon key={k} points={ring(k)} fill="none" stroke={colors.borderStrong} strokeWidth={1} />
       ))}

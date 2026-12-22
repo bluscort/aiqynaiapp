@@ -8,7 +8,7 @@ import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { journeyFromXp } from '@/lib/progression';
 import { HUD } from '@/components/HUD';
-import { PagerIndicator } from '@/components/PagerIndicator';
+import { BottomShade, PagerIndicator, useTabInset } from '@/components/PagerIndicator';
 import { useT } from '@/i18n';
 import { ArenaScreen } from '@/screens/ArenaScreen';
 import { HomeScreen } from '@/screens/HomeScreen';
@@ -22,6 +22,7 @@ export default function Main() {
   const colors = useColors();
   const t = useT();
   const insets = useSafeAreaInsets();
+  const tabInset = useTabInset();
   const pagerRef = useRef<PagerView>(null);
   const progress = useSharedValue(0);
   const { width, height } = useWindowDimensions();
@@ -83,18 +84,18 @@ export default function Main() {
           />
         </View>
         <View key="matcher" style={styles.flex}>
-          <MatcherScreen />
+          <MatcherScreen bottomInset={tabInset} />
+          <BottomShade depth={tabInset} />
         </View>
-        <View key="arena" style={styles.flex}>
+        <View key="arena" style={[styles.flex, { paddingBottom: battleActive ? insets.bottom : 0 }]}>
           <ArenaScreen
             onBattleChange={onBattleChange}
             initialSegment={SCREENSHOT_MODE && params.seg === 'league' ? 'league' : undefined}
           />
+          {!battleActive && <BottomShade depth={tabInset} />}
         </View>
       </PagerView>
-      {chatOpen || battleActive ? (
-        <View style={{ height: insets.bottom, backgroundColor: colors.bg }} />
-      ) : (
+      {!chatOpen && !battleActive && (
         <PagerIndicator
           page={page}
           progress={progress}

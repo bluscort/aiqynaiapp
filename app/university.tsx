@@ -1,4 +1,4 @@
-import { Glass, GlassPressable } from '@/components/Glass';
+import { Control, IconButton } from '@/components/Control';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -20,7 +20,7 @@ import { LANGS } from '@/i18n/types';
 import { SCREENSHOT_MODE } from '@/lib/screenshotMode';
 import { useUserStore } from '@/store/userStore';
 import { themed, useColors, radius } from '@/theme';
-import { GlassIconButton } from '@/components/Glass';
+import { Sheet } from '@/components/ui';
 
 type Item =
   | { kind: 'header'; key: string; title: string }
@@ -64,7 +64,7 @@ export default function UniversityPicker() {
       targetId: worldTargetId(u),
       title: u.name,
       subtitle: locationLabel(u, lang),
-      meta: [formatRanks(u), fee(u.bachelor?.[0])].filter(Boolean).join(' · '),
+      meta: [formatRanks(u, 'card'), fee(u.bachelor?.[0])].filter(Boolean).join('\n'),
     }));
 
     const out: Item[] = [];
@@ -87,13 +87,13 @@ export default function UniversityPicker() {
   };
 
   return (
-    <View style={[styles.root, { paddingTop: Math.max(insets.top, 12) }]}>
+    <Sheet>
       <View style={styles.header}>
         <Text style={styles.title}>{t('uniSearchTitle')}</Text>
-        <GlassIconButton icon="close" onPress={() => router.back()} label={t('close')} />
+        <IconButton icon="close" onPress={() => router.back()} label={t('close')} />
       </View>
 
-      <Glass style={styles.searchBox}>
+      <View style={styles.searchBox}>
         <Ionicons name="search" size={18} color={colors.faint} />
         <TextInput
           value={query}
@@ -109,11 +109,11 @@ export default function UniversityPicker() {
           accessibilityLabel={t('uniSearchPlaceholder')}
         />
         {query.length > 0 && (
-          <GlassPressable onPress={() => setQuery('')} hitSlop={10} accessibilityRole="button">
+          <Control onPress={() => setQuery('')} style={styles.clear} hitSlop={6} accessibilityRole="button" accessibilityLabel={t('clearSearch')}>
             <Ionicons name="close-circle" size={18} color={colors.faint} />
-          </GlassPressable>
+          </Control>
         )}
-      </Glass>
+      </View>
       <Text style={styles.hint}>
         {t('uniSearchField', { n: WORLD_UNIVERSITY_COUNT.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU') })} · {t('uniSearchHint')}
       </Text>
@@ -130,14 +130,15 @@ export default function UniversityPicker() {
           item.kind === 'header' ? (
             <Text style={styles.section}>{item.title}</Text>
           ) : (
-            <GlassPressable
+            <Control
               onPress={() => pick(item.targetId)}
-              style={({ pressed }) => [styles.row, item.targetId === targetUniId && styles.rowActive, pressed && styles.rowPressed]}
+              style={styles.row}
+              tone={item.targetId === targetUniId ? 'highlight' : 'plain'}
               accessibilityRole="button"
               accessibilityState={{ selected: item.targetId === targetUniId }}
             >
               <View style={styles.flex}>
-                <Text style={styles.rowTitle} numberOfLines={2}>
+                <Text style={styles.rowTitle}>
                   {item.title}
                 </Text>
                 {!!item.subtitle && <Text style={styles.rowSub}>{item.subtitle}</Text>}
@@ -145,27 +146,28 @@ export default function UniversityPicker() {
                 {!!item.badge && <Text style={styles.badge}>{item.badge}</Text>}
               </View>
               {item.targetId === targetUniId && <Ionicons name="checkmark-circle" size={22} color={colors.accent} />}
-            </GlassPressable>
+            </Control>
           )
         }
       />
-    </View>
+    </Sheet>
   );
 }
 
 const useStyles = themed(colors => StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 12 },
-  title: { color: colors.text, fontSize: 24, fontWeight: '800' },
+  title: { flex: 1, marginRight: 12, color: colors.text, fontSize: 24, fontWeight: '800' },
+  clear: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
   searchBox: {
+    backgroundColor: colors.surface,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
     marginHorizontal: 16,
     paddingHorizontal: 14,
     borderRadius: radius.md,
-    },
+  },
   searchInput: { flex: 1, color: colors.text, fontSize: 16, paddingVertical: 12 },
   hint: { color: colors.faint, fontSize: 12, marginHorizontal: 18, marginTop: 8, marginBottom: 4 },
   section: {
@@ -184,12 +186,10 @@ const useStyles = themed(colors => StyleSheet.create({
     padding: 14,
     marginBottom: 8,
     borderRadius: radius.md,
-    },
-  rowActive: { borderColor: colors.accent },
-  rowPressed: { opacity: 0.7 },
-  rowTitle: { color: colors.text, fontSize: 15, fontWeight: '800' },
-  rowSub: { color: colors.muted, fontSize: 13, marginTop: 2 },
-  rowMeta: { color: colors.faint, fontSize: 12, marginTop: 4 },
+  },
+  rowTitle: { color: colors.text, fontSize: 15, lineHeight: 20, fontWeight: '800' },
+  rowSub: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 4 },
+  rowMeta: { color: colors.faint, fontSize: 12, lineHeight: 17, marginTop: 4 },
   badge: { color: colors.accent, fontSize: 12, fontWeight: '700', marginTop: 4 },
   empty: { color: colors.muted, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 32, paddingHorizontal: 16 },
 }));

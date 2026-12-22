@@ -1,4 +1,5 @@
-import { Glass, GlassIconButton, GlassPressable } from '@/components/Glass';
+import { GlassIconButton } from '@/components/Glass';
+import { Control, IconButton } from '@/components/Control';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Keyboard, StyleSheet, Text, View, useWindowDimensions, type TextInputInstance } from 'react-native';
@@ -6,6 +7,7 @@ import { KeyboardStickyView } from 'react-native-keyboard-controller';
 import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatInput } from '@/components/ChatInput';
+import { BottomShade, useTabInset } from '@/components/PagerIndicator';
 import { ChatThread, type ChatMessage } from '@/components/ChatThread';
 import { QuestButton } from '@/components/story/QuestButton';
 import { Landscape } from '@/components/story/Landscape';
@@ -26,7 +28,6 @@ import { universityFacts } from '@/lib/uniKnowledge';
 import { useUserStore } from '@/store/userStore';
 import { themed, useColors } from '@/theme';
 
-const CHAT_TOP_INSET = 64;
 /** Space between the top of the keyboard and the message field. */
 const KEYBOARD_GAP = 10;
 
@@ -59,9 +60,8 @@ export function HomeScreen({
   const { size: mascotSize, chatProgress, round, best } = ragdoll;
   const colors = useColors();
   const styles = useStyles();
-  // While chatting, the only thing below the composer is the home-indicator spacer (see app/index.tsx);
-  // the keyboard covers it, so lift the composer by keyboard height minus that spacer, plus a small gap.
-  const keyboardOffset = insets.bottom - KEYBOARD_GAP;
+  const tabInset = useTabInset();
+  const [composerHeight, setComposerHeight] = useState(56);
   const name = useUserStore((s) => s.name);
   const grade = useUserStore((s) => s.grade);
   const uni = resolveTarget(
@@ -73,6 +73,8 @@ export function HomeScreen({
   const moodPreview = useUserStore((s) => s.moodPreview);
 
   const [chatOpen, setChatOpen] = useState(false);
+  const composerBottom = chatOpen ? Math.max(insets.bottom, 12) : tabInset;
+  const keyboardOffset = composerBottom - KEYBOARD_GAP;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
@@ -249,9 +251,12 @@ export function HomeScreen({
   }));
 
   return (
-    <View style={[styles.flex, { backgroundColor: colors.bg }]}>
+    <View style={styles.flex}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <Landscape id={journey.current.id} stage={journey.stage} bottomInset={tabInset + 40} />
+        {chatOpen && <View style={styles.chatWash} />}
+      </View>
       <View style={styles.flex} onLayout={(e) => ragdoll.layout('home', e)}>
-        <Landscape id={journey.current.id} stage={journey.stage} />
         {heroInteractive && (
           <View style={styles.journey} pointerEvents="box-none">
             <GlassIconButton icon="game-controller-outline" label={t('catchGame')} onPress={ragdoll.startGame} />
@@ -261,25 +266,18 @@ export function HomeScreen({
           </View>
         )}
         {chatOpen && (
-          <Animated.View style={[StyleSheet.absoluteFill, chatLayer]}>
-            <View style={styles.chatWash} pointerEvents="none" />
+          <Animated.View style={[StyleSheet.absoluteFill, { bottom: -composerHeight }, chatLayer]}>
+            <View style={styles.chatHeader} pointerEvents="box-none">
+              <View pointerEvents="none" style={styles.chatEdge} />
+              <IconButton icon="close" label={t('endDialog')} size={40} onPress={closeChat} />
+            </View>
             <ChatThread
               messages={messages}
-              topInset={CHAT_TOP_INSET}
+              bottomInset={composerHeight}
+              drafting={!!input}
               keyboardOffset={keyboardOffset}
               onSuggestion={(s) => void send(s)}
             />
-            {/* Messages scroll under a solid band, like the header in iOS Messages, so they never collide with the mascot head. */}
-            <View style={[styles.chatHeader, { backgroundColor: colors.bg }]} pointerEvents="none" />
-            <GlassPressable
-              onPress={closeChat}
-              accessibilityRole="button"
-              accessibilityLabel={t('endDialog')}
-              hitSlop={8}
-              style={styles.closeBtn}
-            >
-              <Ionicons name="close" size={23} color={colors.text} />
-            </GlassPressable>
           </Animated.View>
         )}
 
@@ -287,15 +285,15 @@ export function HomeScreen({
         <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
           <View style={styles.heroTop} pointerEvents="box-none">
             <Animated.View style={heroFade} pointerEvents={heroInteractive ? 'auto' : 'none'}>
-              <Glass style={[styles.bubble, compact && styles.compactBubble]}>
+              <View style={[styles.bubble, compact && styles.compactBubble]}>
                 <Text style={[styles.bubbleText, compact && styles.compactText]}>{bubble}</Text>
-              </Glass>
+              </View>
             </Animated.View>
           </View>
           <View style={{ height: mascotSize }} pointerEvents="none" />
           <View style={styles.heroBottom} pointerEvents="box-none">
             <Animated.View style={[styles.below, heroFade]} pointerEvents={heroInteractive ? 'auto' : 'none'}>
-              <Glass style={styles.satietyRow}>
+              <View style={styles.satietyRow}>
                 <Ionicons name="heart-outline" color={colors.accent} size={17} />
                 <View style={styles.satietyTrack}>
                   {[0, 20, 40, 60, 80].map((start) => (
@@ -313,7 +311,7 @@ export function HomeScreen({
                   ))}
                 </View>
                 <Text style={styles.satietyText}>{t('satiety', { n: mascot.satiety })}</Text>
-              </Glass>
+              </View>
               <QuestButton label={cta} onPress={() => router.push('/daily-quiz')} />
               {__DEV__ && moodPreview && <Text style={styles.preview}>preview: {moodPreview}</Text>}
             </Animated.View>
@@ -322,7 +320,7 @@ export function HomeScreen({
 
         {ragdoll.active && (
           <Animated.View style={[styles.ragdollBar, ragdollBar]} pointerEvents="box-none">
-            <Glass style={styles.hint} pointerEvents="none">
+            <View style={styles.hint} pointerEvents="none">
               <Text style={styles.ragdollHint} accessibilityLiveRegion="polite">
                 {round.miss
                   ? t(round.miss === 'wall' ? 'catchWall' : 'catchFloor')
@@ -334,21 +332,28 @@ export function HomeScreen({
               </Text>
               {round.phase === 'ready' && <Text style={styles.record}>{t('catchRules')}</Text>}
               <Text style={styles.record}>{t('catchScore', { n: round.score, best })}</Text>
-            </Glass>
-            <GlassPressable
+            </View>
+            <Control
               onPress={ragdoll.reset}
               style={styles.ragdollReset}
               hitSlop={7}
               accessibilityLabel={t('ragdollReset')}
             >
               <Ionicons name="close" size={21} color={colors.text} />
-            </GlassPressable>
+            </Control>
           </Animated.View>
         )}
       </View>
 
       {/* The composer rides on top of the keyboard (and follows it during interactive dismiss), like iOS Messages. */}
-      <KeyboardStickyView offset={{ closed: 0, opened: keyboardOffset }}>
+      <KeyboardStickyView
+        style={{ marginBottom: composerBottom }}
+        onLayout={e => setComposerHeight(e.nativeEvent.layout.height)}
+        offset={{ closed: 0, opened: keyboardOffset }}
+      >
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { bottom: -composerBottom }]}>
+          <BottomShade depth={composerBottom + composerHeight} composer />
+        </View>
         {(notice || voice.state !== 'idle') && (
           <Text style={styles.notice}>
             {voice.state === 'recording' ? t('listening') : voice.state === 'transcribing' ? t('transcribing') : notice}
@@ -359,6 +364,11 @@ export function HomeScreen({
           value={input}
           onChangeText={setInput}
           onFocus={openChat}
+          onInsert={(question) => {
+            openChat();
+            setInput(draft => (draft ? draft + '\n' + question : question).slice(0, 1500));
+            inputRef.current?.focus();
+          }}
           onSend={() => void send(input)}
           onMic={async () => {
             if (voice.state === 'idle' && !(await ensureAIConsent(lang))) return;
@@ -385,16 +395,17 @@ const useStyles = themed((colors) =>
     heroTop: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 24 },
     heroBottom: { flex: 1, justifyContent: 'flex-start', alignItems: 'center', paddingHorizontal: 24 },
     ragdollBar: { position: 'absolute', flexDirection: 'row', left: 14, right: 14, top: 2, alignItems: 'center', gap: 10 },
-    hint: { flex: 1, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 24 },
+    hint: { flex: 1, backgroundColor: colors.surface, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 24 },
     ragdollHint: { color: colors.text, fontSize: 14, fontWeight: '600', textAlign: 'center' },
     record: { color: colors.muted, fontSize: 12, marginTop: 3, textAlign: 'center', fontVariant: ['tabular-nums'] },
     ragdollReset: { width: 42, height: 42, justifyContent: 'center', alignItems: 'center', borderRadius: 22 },
-    bubble: { borderRadius: 24, paddingHorizontal: 21, paddingVertical: 15, maxWidth: 305, marginBottom: 19 },
+    bubble: { backgroundColor: colors.surface, borderRadius: 24, paddingHorizontal: 21, paddingVertical: 15, maxWidth: 305, marginBottom: 19 },
     bubbleText: { color: colors.text, fontSize: 16, lineHeight: 22, textAlign: 'center', fontWeight: '600' },
     compactBubble: { paddingVertical: 9, paddingHorizontal: 12, maxWidth: 340, marginBottom: 15 },
     compactText: { fontSize: 14, lineHeight: 18 },
     below: { alignItems: 'center', marginTop: 13, gap: 10, width: '100%' },
     satietyRow: {
+      backgroundColor: colors.surface,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
@@ -408,16 +419,12 @@ const useStyles = themed((colors) =>
     satietyText: { color: colors.text, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
     preview: { color: colors.text, fontSize: 11, fontWeight: '700' },
     chatWash: { ...StyleSheet.absoluteFill, backgroundColor: colors.veil },
-    chatHeader: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      height: CHAT_TOP_INSET - 5,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
+    chatHeader: { height: 60, zIndex: 1, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 16 },
+    chatEdge: {
+      ...StyleSheet.absoluteFill,
+      bottom: -14,
+      backgroundImage: `linear-gradient(180deg, ${colors.bg} 81%, ${colors.bg}00)`,
     },
-    closeBtn: { position: 'absolute', right: 14, top: 10, padding: 8, borderRadius: 24 },
-    notice: { color: colors.muted, fontSize: 12, textAlign: 'center', paddingHorizontal: 24, paddingTop: 4 },
+    notice: { color: colors.text, fontSize: 12, textAlign: 'center', paddingHorizontal: 24, paddingTop: 4 },
   }),
 );

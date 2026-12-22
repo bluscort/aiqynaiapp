@@ -22,7 +22,9 @@ const Layer = memo(function Layer({ drawing, clock, animate }: {
   const { motion, paths } = drawing;
   const sails = motion === 'sails';
   const vessel = motion === 'airship' || motion === 'ship';
-  const box = sails ? '-60 -60 120 120' : vessel ? '0 0 120 120' : '0 0 400 560';
+  // Give drifting layers 10% extra ink on both sides without changing the drawing scale.
+  const wide = motion === 'clouds' || motion === 'mist' || motion === 'water' || motion === 'grass';
+  const box = sails ? '-60 -60 120 120' : vessel ? '0 0 120 120' : wide ? '-40 0 480 560' : '0 0 400 560';
   const xml = `<svg viewBox="${box}"><g fill="none" stroke="${line}" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round">${paths.replaceAll('canvas', bg)}</g></svg>`;
   const style = useAnimatedStyle(() => {
     if (!animate || motion === 'still') return {};
@@ -58,14 +60,14 @@ const Layer = memo(function Layer({ drawing, clock, animate }: {
 
   return (
     <Animated.View entering={animate ? FadeIn.duration(650) : undefined}
-      style={[sails ? styles.sails : vessel ? styles.vessel : StyleSheet.absoluteFill, style]}>
+      style={[sails ? styles.sails : vessel ? styles.vessel : wide ? styles.wide : StyleSheet.absoluteFill, style]}>
       <SvgXml xml={xml} width="100%" height="100%" />
     </Animated.View>
   );
 });
 
-type Props = { id: LocationId; stage: number; preview?: boolean; arena?: boolean };
-export const Landscape = memo(function Landscape({ id, stage, preview = false, arena = false }: Props) {
+type Props = { id: LocationId; stage: number; preview?: boolean; arena?: boolean; bottomInset?: number };
+export const Landscape = memo(function Landscape({ id, stage, preview = false, arena = false, bottomInset = 0 }: Props) {
   const c = useColors();
   const clock = useSharedValue(0);
   const reduced = useReducedMotion();
@@ -77,11 +79,18 @@ export const Landscape = memo(function Landscape({ id, stage, preview = false, a
   }, [clock, animate, id]);
 
   return (
-    <View pointerEvents="none" style={[styles.frame, {backgroundColor: c.bg}]}>
-      <View style={[styles.page, arena && styles.arena]}>
-        {scenes[id].map((drawing, index) => drawing.stage <= stage && (
-          <Layer key={`${id}-${index}`} drawing={drawing} clock={clock} animate={animate} />
-        ))}
+    <View pointerEvents="none" style={[styles.frame, { backgroundColor: c.bg, paddingBottom: bottomInset }]}>
+      <View style={styles.bounds}>
+        <View style={[styles.page, arena && styles.arena]}>
+          {scenes[id].map((drawing, index) => drawing.stage <= stage && (
+            <Layer key={`${id}-${index}`} drawing={drawing} clock={clock} animate={animate} />
+          ))}
+        </View>
+        {!preview && (
+          <View style={[StyleSheet.absoluteFill, {
+            backgroundImage: `linear-gradient(180deg, ${c.bg}, ${c.bg}00 12%, ${c.bg}00 86%, ${c.bg})`,
+          }]} />
+        )}
       </View>
     </View>
   );
@@ -89,7 +98,10 @@ export const Landscape = memo(function Landscape({ id, stage, preview = false, a
 
 const styles = StyleSheet.create({
   frame: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  page: { width: '100%', aspectRatio: 400 / 560 },
+  // Fade along the visible edges of the art, even when the view is taller than the page.
+  bounds: { flexShrink: 1, width: '100%', alignItems: 'center', justifyContent: 'center' },
+  page: { width: '101%', aspectRatio: 400 / 560 },
+  wide: { position: 'absolute', left: '-10%', width: '120%', height: '100%' },
   arena: { transform: [{ translateY: '-4%' }] },
   sails: { position: 'absolute', width: '30%', aspectRatio: 1, left: '68.25%', top: '30%' },
   vessel: { position: 'absolute', width: '30%', aspectRatio: 1, left: '68.25%', top: '31.6%' },

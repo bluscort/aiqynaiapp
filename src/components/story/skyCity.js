@@ -61,13 +61,13 @@ const skyCity = [
  <path d="M75 45 C50 69 69 94 96 86 C82 119 32 109 32 77 C32 57 50 38 75 45Z" fill="canvas" stroke-width="1.9"/>` },
   { stage: 6, motion: 'glint', paths: ` <path d="M87 51 Q88 64 100 66 Q88 67 87 81 Q85 67 74 66 Q85 63 87 51Z M298 145 Q300 156 309 157 Q299 159 298 171 Q295 159 286 157 Q296 154 298 145Z" fill="canvas"/>` },
   { stage: 10, motion: 'shooting', paths: ` <path d="M104 93 L152 64 M319 92 L340 77 M11 122 L47 103" stroke-width="1.8"/>` },
-  { stage: 4, motion: 'clouds', paths: ` <path d="M0 280 Q23 231 83 248 Q98 221 137 246 Q180 227 232 266 Q263 237 282 248 Q300 224 328 242 Q376 189 408 227 V350 H0Z" fill="canvas"/>` },
+  { stage: 4, motion: 'clouds', paths: ` <path d="M-36 301 L0 280 Q23 231 83 248 Q98 221 137 246 Q180 227 232 266 Q263 237 282 248 Q300 224 328 242 Q376 189 408 227 L436 238 V350 H-36Z" fill="canvas"/>` },
   { stage: 8, motion: 'bridge', paths: ` <path d="M94 271 Q157 317 217 280 T339 282" stroke-width="1.65" fill="none"/>
  <path d="M96 264 Q160 307 217 273 T339 275" stroke-width="1.6" fill="none"/>
  <path d="M119 277 V289 M144 286 V295 M167 288 V296 M190 284 V293 M260 260 V270 M282 261 V270 M307 264 V276" stroke-width="2" fill="none"/>` },
   { stage: 8, motion: 'farIsland', paths: ` <g transform="translate(406 204) scale(-.32 .32)">${island}</g>` },
   { stage: 7, motion: 'island', paths: ` ${island}` },
-  { stage: 4, motion: 'mist', paths: ` <path d="M-3 307 Q12 295 29 316 Q43 303 64 318 Q66 295 107 301 Q146 263 191 308 Q253 285 303 314 Q314 287 341 302 Q358 285 369 298 Q398 275 404 292 V399 H-3Z" fill="canvas" stroke-width="1.7"/>` },
+  { stage: 4, motion: 'mist', paths: ` <path d="M-24 321 L-3 307 Q12 295 29 316 Q43 303 64 318 Q66 295 107 301 Q146 263 191 308 Q253 285 303 314 Q314 287 341 302 Q358 285 369 298 Q398 275 404 292 L424 300 V399 H-24Z" fill="canvas" stroke-width="1.7"/>` },
   { stage: 1, motion: 'still', paths: ` <path d="M-3 350 Q7 319 46 337 Q55 314 86 328 Q106 306 149 318 Q188 295 238 325 Q272 312 302 332 Q351 310 365 336 Q382 313 404 328 V563 H-3Z" fill="canvas" stroke-width="1.8"/>
  <ellipse cx="200" cy="370" rx="115" ry="22" fill="canvas" stroke-width="1.5"/>
  <ellipse cx="200" cy="369" rx="106" ry="18" fill="none" stroke-width="2.5" stroke-dasharray="8 4"/>` },

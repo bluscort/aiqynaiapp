@@ -54,7 +54,7 @@ const ripples = Array.from({length: 29}, (_, i) => {
 const harbor = [
   { stage: 2, motion: 'sun', paths: ` <circle cx="79" cy="79" r="43" fill="canvas" opacity=".6"/>
  <circle cx="79" cy="79" r="32" fill="canvas" stroke-width="1.6"/>` },
-  { stage: 7, motion: 'clouds', paths: ` <path d="M-4 101 Q6 82 26 87 C31 68 59 76 60 91 Q76 87 83 99 L102 102 Q49 107 -4 104Z M286 98 Q302 94 321 93 C327 77 347 79 352 86 Q369 59 392 77 L410 72 V96Z" fill="canvas" stroke-width="1.3"/>
+  { stage: 7, motion: 'clouds', paths: ` <path d="M-32 101 Q6 82 26 87 C31 68 59 76 60 91 Q76 87 83 99 L102 102 Q49 107 -32 104Z M286 98 Q302 94 321 93 C327 77 347 79 352 86 Q369 59 392 77 L432 72 V96Z" fill="canvas" stroke-width="1.3"/>
  <path d="M21 113 H64 M85 93 H118 M307 105 H356 M376 204 H405 M1 193 H22" stroke-width="2"/>` },
   { stage: 9, motion: 'birds', paths: ` <path d="M131 86 q9 -6 16 3 q3 -10 14 -9 M168 68 q6 -3 10 4 q3 -8 10 -5 M359 160 q10 -3 14 6 q5 -8 13 -7 M107 203 q7 -4 14 3 q0 -8 9 -10" fill="none" stroke-width="2.2" stroke-linecap="round"/>` },
   { stage: 6, motion: 'hills', paths: ` <path d="M0 260 L0 221 L72 234 L105 243 Q127 218 146 235 L178 258 L312 253 Q382 213 407 217 V270Z" fill="canvas"/>` },

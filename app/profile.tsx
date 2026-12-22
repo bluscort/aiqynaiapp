@@ -1,14 +1,14 @@
-import { Glass, GlassPressable } from '@/components/Glass';
+import { Control, IconButton } from '@/components/Control';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActionSheetIOS, Alert, Linking, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActionSheetIOS, Alert, Linking, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar } from '@/components/Avatar';
 import { RewardCount } from '@/components/RewardCount';
 import { RadarChart } from '@/components/RadarChart';
 import { PRIVACY_POLICY_URL, SUPPORT_EMAIL } from '@/config';
-import { Card, Chip, Label, Segmented } from '@/components/ui';
+import { Card, Chip, Label, Segmented, Sheet } from '@/components/ui';
 import { COMBOS, SUBJECTS, SUBJECT_LABELS, SUBJECT_SHORT } from '@/data/combos';
 import { resolveTarget } from '@/data/target';
 import { TARGET_UNIVERSITY_IDS, getUniversity } from '@/data/universities';
@@ -22,7 +22,6 @@ import { FREE_DAILY_QUESTIONS, manageSubscription, questionsLeft } from '@/lib/s
 import { cancelReminders, scheduleDailyReminder } from '@/lib/notifications';
 import { useUserStore } from '@/store/userStore';
 import { themed, useColors, radius } from '@/theme';
-import { GlassIconButton } from '@/components/Glass';
 
 const REMINDER_HOURS = [8, 16, 19, 21];
 const DEFAULT_NAME = 'Абитуриент';
@@ -33,6 +32,7 @@ export default function Profile() {
   const t = useT();
   const lang = useLang();
   const insets = useSafeAreaInsets();
+  const { width, fontScale } = useWindowDimensions();
   const store = useUserStore();
   const { streak } = useMascot();
   const [name, setName] = useState(store.name);
@@ -99,20 +99,20 @@ export default function Profile() {
   const battles = store.arena.wins + store.arena.losses + store.arena.draws;
 
   return (
-    <View style={[styles.root, { paddingTop: Math.max(insets.top, 12) }]}>
+    <Sheet>
       <View style={styles.header}>
         <Text style={styles.title}>{t('profileTitle')}</Text>
-        <GlassIconButton icon="close" onPress={() => router.back()} label={t('close')} />
+        <IconButton icon="close" onPress={() => router.back()} label={t('close')} />
       </View>
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <View style={styles.identity}>
-          <GlassPressable onPress={editPhoto} style={styles.avatarWrap} accessibilityRole="button" accessibilityLabel={t('photoTitle')}>
+          <Control onPress={editPhoto} style={styles.avatarWrap} accessibilityRole="button" accessibilityLabel={t('photoTitle')}>
             <Avatar size={64} />
             <View style={styles.cameraBadge}>
               <Ionicons name="camera" size={13} color={colors.primaryText} />
             </View>
-          </GlassPressable>
+          </Control>
           <View style={styles.flex}>
             <Text style={styles.name} numberOfLines={1}>
               {store.name}
@@ -130,12 +130,12 @@ export default function Profile() {
             { label: t('streakLabel'), value: <RewardCount kind="streak" value={streak} size={16} /> },
             { label: t('battles'), value: battles },
           ].map((s) => (
-            <Glass key={s.label} style={styles.statBox}>
+            <View key={s.label} style={[styles.statBox, width / fontScale < 350 && styles.statHalf]}>
               {typeof s.value === 'number' ? <Text style={styles.statValue}>{s.value}</Text> : s.value}
-              <Text style={styles.statLabel} numberOfLines={1}>
+              <Text style={styles.statLabel}>
                 {s.label}
               </Text>
-            </Glass>
+            </View>
           ))}
         </View>
 
@@ -144,18 +144,18 @@ export default function Profile() {
           {store.premium ? (
             <>
               <Text style={styles.premiumOn}>{t('premiumActive')}</Text>
-              <GlassPressable onPress={() => void manageSubscription()} style={styles.linkRow} accessibilityRole="button">
+              <Control onPress={() => void manageSubscription()} style={styles.linkRow} accessibilityRole="button">
                 <Ionicons name="settings-outline" size={18} color={colors.accent} />
                 <Text style={styles.link}>{t('premiumManage')}</Text>
-              </GlassPressable>
+              </Control>
             </>
           ) : (
             <>
               <Text style={styles.muted}>{t('questionsLeft', { n: questionsLeft(todayKey()), free: FREE_DAILY_QUESTIONS })}</Text>
-              <GlassPressable tone="primary" onPress={() => router.push('/paywall')} style={styles.premiumButton} accessibilityRole="button">
+              <Control tone="primary" onPress={() => router.push('/paywall')} style={styles.premiumButton} accessibilityRole="button">
                 <Ionicons name="sparkles" size={18} color={colors.primaryText} />
                 <Text style={styles.premiumButtonText}>{t('premiumTitle')}</Text>
-              </GlassPressable>
+              </Control>
             </>
           )}
         </Card>
@@ -175,21 +175,23 @@ export default function Profile() {
 
         <Card style={styles.section}>
           <Label>{t('displayName')}</Label>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            onEndEditing={commitName}
-            onBlur={commitName}
-            maxLength={32}
-            style={styles.input}
-            placeholderTextColor={colors.faint}
-            selectionColor={colors.accent}
-            returnKeyType="done"
-          />
+          <View style={styles.field}>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              onEndEditing={commitName}
+              onBlur={commitName}
+              maxLength={32}
+              style={styles.input}
+              placeholderTextColor={colors.faint}
+              selectionColor={colors.accent}
+              returnKeyType="done"
+            />
+          </View>
 
           <View style={styles.divider} />
           <Label>{t('targetUni')}</Label>
-          <GlassPressable
+          <Control
             onPress={() => router.push('/university')}
             style={({ pressed }) => [styles.uniField, pressed && styles.pressed]}
             accessibilityRole="search"
@@ -197,15 +199,15 @@ export default function Profile() {
           >
             <Ionicons name="search" size={18} color={colors.faint} />
             <View style={styles.flex}>
-              <Text style={styles.uniName} numberOfLines={1}>
+              <Text style={styles.uniName}>
                 {target.name}
               </Text>
-              <Text style={styles.uniPlace} numberOfLines={1}>
+              <Text style={styles.uniPlace}>
                 {target.location}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.faint} />
-          </GlassPressable>
+          </Control>
           <Text style={styles.uniHint}>{t('uniSearchField', { n: WORLD_UNIVERSITY_COUNT.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU') })}</Text>
           <View style={styles.chips}>
             {TARGET_UNIVERSITY_IDS.map((id) => (
@@ -222,7 +224,7 @@ export default function Profile() {
           <Label>{t('profileSubjects')}</Label>
           <View style={styles.chips}>
             {COMBOS.map((c) => (
-              <Chip key={c.id} label={c.short[lang]} active={store.combo === c.id} onPress={() => store.updateProfile({ combo: c.id })} />
+              <Chip paired key={c.id} label={c.short[lang]} active={store.combo === c.id} onPress={() => store.updateProfile({ combo: c.id })} />
             ))}
           </View>
 
@@ -269,22 +271,17 @@ export default function Profile() {
           </View>
           {reminderError && <Text style={styles.error}>{t('remindersDenied')}</Text>}
           <Text style={[styles.muted, styles.timeLabel]}>{t('reminderTime')}</Text>
-          <View style={styles.chips}>
-            {REMINDER_HOURS.map((h) => (
-              <Chip
-                key={h}
-                label={`${String(h).padStart(2, '0')}:00`}
-                active={store.reminders.hour === h}
-                onPress={() => void setReminderHour(h)}
-              />
-            ))}
-          </View>
+          <Segmented
+            value={store.reminders.hour}
+            onChange={(hour) => void setReminderHour(hour)}
+            options={REMINDER_HOURS.map((h) => ({ value: h, label: `${String(h).padStart(2, '0')}:00` }))}
+          />
         </Card>
 
         <Card style={styles.section}>
           <Label>{t('privacySection')}</Label>
           <View style={styles.toggleRow}>
-            <Text style={[styles.toggleLabel, styles.flex]}>{t('aiConsentToggle')}</Text>
+            <Text style={styles.toggleLabel}>{t('aiConsentToggle')}</Text>
             <Switch
               value={store.aiConsent}
               onValueChange={store.setAIConsent}
@@ -292,32 +289,32 @@ export default function Profile() {
               thumbColor="#fff"
             />
           </View>
-          <Text style={[styles.muted, styles.timeLabel]}>{t('aiConsentHint')}</Text>
+          <Text style={styles.description}>{t('aiConsentHint')}</Text>
           {!!PRIVACY_POLICY_URL && (
-            <GlassPressable onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)} style={styles.linkRow} accessibilityRole="link">
+            <Control onPress={() => void Linking.openURL(PRIVACY_POLICY_URL)} style={styles.linkRow} accessibilityRole="link">
               <Ionicons name="shield-checkmark-outline" size={18} color={colors.accent} />
               <Text style={styles.link}>{t('privacyPolicy')}</Text>
-            </GlassPressable>
+            </Control>
           )}
           {!!SUPPORT_EMAIL && (
-            <GlassPressable onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} style={styles.linkRow} accessibilityRole="link">
+            <Control onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} style={styles.linkRow} accessibilityRole="link">
               <Ionicons name="mail-outline" size={18} color={colors.accent} />
-              <Text style={styles.link}>
-                {t('support')}: {SUPPORT_EMAIL}
-              </Text>
-            </GlassPressable>
+              <View style={styles.flex}>
+                <Text style={styles.link}>{t('support')}</Text>
+                <Text style={styles.email}>{SUPPORT_EMAIL}</Text>
+              </View>
+            </Control>
           )}
         </Card>
       </ScrollView>
-    </View>
+    </Sheet>
   );
 }
 
 const useStyles = themed(colors => StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingBottom: 8 },
-  title: { color: colors.text, fontSize: 24, fontWeight: '800' },
+  title: { flex: 1, marginRight: 12, color: colors.text, fontSize: 24, fontWeight: '800' },
   content: { paddingHorizontal: 16, paddingTop: 8 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatarWrap: { width: 64, height: 64, borderRadius: 32 },
@@ -336,25 +333,27 @@ const useStyles = themed(colors => StyleSheet.create({
   },
   name: { color: colors.text, fontSize: 20, fontWeight: '800' },
   sub: { color: colors.muted, fontSize: 13, marginTop: 2 },
-  statsRow: { flexDirection: 'row', gap: 8, marginTop: 18 },
+  statsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 18 },
   statBox: {
-    flex: 1,
+    backgroundColor: colors.surface,
+    flexGrow: 1,
+    flexBasis: 0,
     alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
     paddingVertical: 12,
     borderRadius: radius.md,
-    },
+  },
+  statHalf: { flexBasis: '45%' },
   statValue: { color: colors.text, fontSize: 16, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  statLabel: { color: colors.faint, fontSize: 11, marginTop: 3 },
+  statLabel: { color: colors.faint, fontSize: 11, textAlign: 'center', marginTop: 3 },
   section: { marginTop: 14 },
+  field: { backgroundColor: colors.bg, borderRadius: radius.md },
   input: {
     color: colors.text,
     fontSize: 16,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface2,
-    borderWidth: 2,
-    borderColor: colors.border,
   },
   divider: { height: 2, backgroundColor: colors.border, marginVertical: 14 },
   uniField: {
@@ -362,11 +361,8 @@ const useStyles = themed(colors => StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface2,
-    borderWidth: 2,
-    borderColor: colors.border,
+    paddingVertical: 12,
+    borderRadius: radius.md,
   },
   pressed: { opacity: 0.7 },
   uniName: { color: colors.text, fontSize: 16, fontWeight: '700' },
@@ -374,11 +370,11 @@ const useStyles = themed(colors => StyleSheet.create({
   uniHint: { color: colors.faint, fontSize: 12, marginTop: 6, marginBottom: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   radar: { alignItems: 'center' },
-  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 4 },
-  legendItem: { color: colors.muted, fontSize: 12 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 14, rowGap: 8, marginTop: 10 },
+  legendItem: { color: colors.muted, fontSize: 12, lineHeight: 17 },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 20 },
-  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  toggleLabel: { color: colors.text, fontSize: 15 },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  toggleLabel: { flex: 1, color: colors.text, fontSize: 15, lineHeight: 21 },
   error: { color: colors.red, fontSize: 12, marginTop: 6 },
   premiumOn: { color: colors.accent, fontSize: 15, fontWeight: '800' },
   premiumButton: {
@@ -387,11 +383,17 @@ const useStyles = themed(colors => StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     marginTop: 12,
+    paddingHorizontal: 14,
     paddingVertical: 12,
     borderRadius: radius.md,
   },
-  premiumButtonText: { color: colors.primaryText, fontSize: 16, fontWeight: '800' },
-  linkRow: { paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6 },
-  link: { color: colors.accent, fontSize: 15, fontWeight: '600' },
-  timeLabel: { marginTop: 12, marginBottom: 8, fontSize: 13 },
+  premiumButtonText: { flexShrink: 1, textAlign: 'center', color: colors.primaryText, fontSize: 16, fontWeight: '800' },
+  description: { color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 12, marginBottom: 4 },
+  linkRow: {
+    marginTop: 12, minHeight: 48, paddingHorizontal: 14, paddingVertical: 12,
+    borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 10,
+  },
+  link: { flexShrink: 1, color: colors.accent, fontSize: 15, fontWeight: '600', lineHeight: 20 },
+  email: { color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 3 },
+  timeLabel: { marginTop: 14, marginBottom: 10, fontSize: 13 },
 }));

@@ -1,4 +1,5 @@
-import { Glass, GlassPressable } from '@/components/Glass';
+import { Control } from '@/components/Control';
+import { useTabInset } from '@/components/PagerIndicator';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -19,6 +20,7 @@ import { DUEL_REWARDS, useUserStore, type DuelOutcome } from '@/store/userStore'
 import { radius, themed, useColors } from '@/theme';
 
 function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => void }) {
+  const tabInset = useTabInset();
   const t = useT();
   const c = useColors();
   const styles = useStyles();
@@ -70,7 +72,7 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
     const title: Record<DuelOutcome, StringKey> = { win: 'win', lose: 'lose', draw: 'draw' };
     const reward: Record<DuelOutcome, StringKey> = { win: 'winSub', lose: 'loseSub', draw: 'drawSub' };
     return (
-      <ScrollView contentContainerStyle={styles.lobby} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.lobby, { paddingBottom: tabInset }]} showsVerticalScrollIndicator={false}>
         <Animated.View entering={ZoomIn.duration(300)} style={styles.lobbyIntro}>
           <Ionicons name={outcome ? 'trophy' : 'flash'} color={c.accent} size={30} />
           <Text style={styles.lobbyTitle}>{t(outcome ? title[outcome] : 'battleTitle')}</Text>
@@ -108,25 +110,25 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
   return (
     <View style={styles.play}>
       <View style={styles.scoreboard}>
-        <Glass style={styles.side}>
+        <View style={styles.side}>
           <Text style={styles.sideLabel} numberOfLines={1}>{t('you')}</Text>
           <Text style={styles.sideScore}>{duel.scores.user}</Text>
-        </Glass>
-        <Glass style={styles.timer} tone="selected">
+        </View>
+        <View style={styles.timer}>
           <Text style={[styles.timerText, remainingMs < 10000 && { color: c.red }]}>{Math.ceil(remainingMs / 1000)}</Text>
-        </Glass>
-        <Glass style={styles.side}>
+        </View>
+        <View style={styles.side}>
           <Text style={styles.sideScore}>{duel.scores.bot}</Text>
           <Text style={styles.sideLabel} numberOfLines={1}>{t('bot')}</Text>
-        </Glass>
+        </View>
       </View>
       <View style={styles.timeTrack}>
         <View style={[styles.timeFill, { width: `${remainingMs / BATTLE_MS * 100}%` }]} />
       </View>
       <ScrollView key={index} contentContainerStyle={styles.sheet} showsVerticalScrollIndicator={false}>
         <Text style={styles.meta}>{t('questionShort', { i: index + 1, n: questions.length })}</Text>
-        <Animated.View entering={FadeIn.duration(150)} style={{flexGrow: 1}}><Glass style={styles.questionCard}>
-          <Text style={styles.questionText}>{text.q}</Text></Glass>
+        <Animated.View entering={FadeIn.duration(150)} style={styles.questionCard}>
+          <Text style={styles.questionText}>{text.q}</Text>
         </Animated.View>
         <View style={styles.tiles}>
           {text.options.map((option, i) => {
@@ -134,25 +136,26 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
             const correct = revealed && i === q.answer;
             const wrong = selected === i && i !== q.answer;
             return (
-              <GlassPressable
+              <Control
                 key={i}
                 accessibilityRole="button"
                 disabled={selected !== null || revealed}
+                tone={correct ? 'correct' : wrong ? 'wrong' : 'plain'}
                 onPress={() => answer(i)}
                 style={({ pressed }) => [
-                  styles.tile, pressed && styles.tilePressed, correct && styles.tileCorrect,
-                  wrong && styles.tileWrong, revealed && !correct && !wrong && { opacity: 0.52 },
+                  styles.tile, pressed && styles.tilePressed,
+                  revealed && !correct && !wrong && { opacity: 0.68 },
                 ]}
               >
                 <View style={styles.tileHeader}>
-                  <View style={[styles.tileBadge, { backgroundColor: tile.bg, borderColor: tile.border }]}>
+                  <View style={[styles.tileBadge, { backgroundColor: tile.bg }]}>
                     <Text style={[styles.tileBadgeText, { color: tile.ink }]}>{tile.letter}</Text>
                   </View>
                   {botAnswered && i === plan.botChoice && <Text style={styles.botMark}>AI</Text>}
                   {(correct || wrong) && <Text style={[styles.tileMark, { color: correct ? c.green : c.red }]}>{correct ? '✓' : '✗'}</Text>}
                 </View>
                 <Text style={styles.tileText}>{option}</Text>
-              </GlassPressable>
+              </Control>
             );
           })}
         </View>
@@ -167,6 +170,7 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
 
 /** Real leaderboard: students who opted in, ranked by XP (supabase/functions/leaderboard). */
 function League() {
+  const tabInset = useTabInset();
   const t = useT();
   const c = useColors();
   const styles = useStyles();
@@ -243,7 +247,7 @@ function League() {
 
   return (
     <ScrollView
-      contentContainerStyle={styles.league}
+      contentContainerStyle={[styles.league, { paddingBottom: tabInset + 20 }]}
       showsVerticalScrollIndicator={false}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
     >
@@ -289,9 +293,9 @@ function League() {
                 </View>
                 <Text style={styles.rowXp}>{r.xp.toLocaleString('ru-RU')} XP</Text>
                 {!me && (
-                  <GlassPressable onPress={() => report(r)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('boardReport')}>
+                  <Control onPress={() => report(r)} style={styles.report} hitSlop={5} accessibilityRole="button" accessibilityLabel={t('boardReport')}>
                     <Ionicons name="flag-outline" size={16} color={c.faint} />
-                  </GlassPressable>
+                  </Control>
                 )}
               </View>
             );
@@ -306,9 +310,9 @@ function League() {
         </Text>
       )}
       {joined && (
-        <GlassPressable onPress={leave} style={styles.boardLeave} accessibilityRole="button">
+        <Control onPress={leave} style={styles.boardLeave} accessibilityRole="button">
           <Text style={styles.boardLeaveText}>{t('boardLeave')}</Text>
-        </GlassPressable>
+        </Control>
       )}
     </ScrollView>
   );
@@ -325,7 +329,6 @@ export function ArenaScreen({
   initialSegment?: 'battle' | 'league';
 }) {
   const t = useT();
-  const c = useColors();
   const styles = useStyles();
   const [segment, setSegment] = useState<'battle' | 'league'>(initialSegment ?? 'battle');
   useEffect(() => {
@@ -362,41 +365,39 @@ export function ArenaScreen({
 
 const useStyles = themed((c) => StyleSheet.create({
   flex: { flex: 1 },
-  segment: { paddingHorizontal: 16, paddingTop: 8, backgroundColor: c.bg, paddingBottom: 10 },
-  lobby: { flexGrow: 1, backgroundColor: c.bg },
+  segment: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
+  lobby: { flexGrow: 1 },
   lobbyIntro: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, paddingVertical: 14, gap: 7 },
   lobbyTitle: { color: c.text, fontSize: 27, fontWeight: '900', textAlign: 'center' },
   lobbyText: { color: c.text, fontSize: 15, fontWeight: '600', textAlign: 'center', lineHeight: 21, maxWidth: 340 },
-  lobbyActions: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 17, gap: 10, backgroundColor: c.bg, borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border },
+  lobbyActions: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 17, gap: 10 },
   lobbyReward: { color: c.muted, fontSize: 15, fontWeight: '800' },
   record: { color: c.muted, fontSize: 13, textAlign: 'center', fontWeight: '600' },
   resultScore: { color: c.text, fontSize: 32, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  play: { flex: 1, backgroundColor: c.bg },
-  scoreboard: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, paddingVertical: 8, gap: 7, backgroundColor: c.bg },
-  side: { flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderRadius: 17, paddingHorizontal: 13, height: 45 },
+  play: { flex: 1 },
+  scoreboard: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 15, paddingVertical: 8, gap: 7 },
+  side: { backgroundColor: c.surface, flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderRadius: 17, paddingHorizontal: 13, height: 45 },
   sideLabel: { color: c.text, fontSize: 14, fontWeight: '800', flexShrink: 1 },
   sideScore: { color: c.text, fontSize: 23, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  timer: { width: 52, height: 52, borderRadius: 28,  alignItems: 'center', justifyContent: 'center' },
+  timer: { backgroundColor: c.surface2, width: 52, height: 52, borderRadius: 28,  alignItems: 'center', justifyContent: 'center' },
   timerText: { color: c.text, fontSize: 20, fontWeight: '900', fontVariant: ['tabular-nums'] },
   timeTrack: { height: 3, marginHorizontal: 16, borderRadius: 2, overflow: 'hidden', backgroundColor: c.border },
   timeFill: { height: '100%', backgroundColor: c.accent },
   sheet: { paddingHorizontal: 15, paddingVertical: 10, gap: 9, flexGrow: 1 },
   meta: { color: c.muted, fontSize: 13, fontWeight: '800', textAlign: 'center' },
-  questionCard: { paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.lg, minHeight: 75, justifyContent: 'center', flexGrow: 1 },
+  questionCard: { backgroundColor: c.surface, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.lg, minHeight: 75, justifyContent: 'center', flexGrow: 1 },
   questionText: { color: c.text, fontSize: 17, lineHeight: 23, fontWeight: '700', textAlign: 'center' },
   botStatus: { color: c.text, fontSize: 14, fontWeight: '800', textAlign: 'center', paddingHorizontal: 12, paddingVertical: 9 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 9, flexGrow: 2, alignContent: 'stretch' },
-  tile: { width: '46%', flexGrow: 1, minHeight: 76, borderRadius: radius.md, padding: 10, gap: 5, justifyContent: 'center', borderWidth: 1.5, borderColor: 'transparent' },
-  tilePressed: { backgroundColor: c.surface2, transform: [{ translateY: 2 }] },
-  tileCorrect: { borderColor: c.correct.border, backgroundColor: c.correct.bg },
-  tileWrong: { borderColor: c.wrong.border, backgroundColor: c.wrong.bg },
+  tile: { borderWidth: 1.5, width: '46%', flexGrow: 1, minHeight: 76, borderRadius: radius.md, padding: 10, gap: 5, justifyContent: 'center' },
+  tilePressed: { transform: [{ translateY: 2 }] },
   tileHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  tileBadge: { width: 25, height: 25, borderRadius: 8, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  tileBadge: { width: 25, height: 25, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   tileBadgeText: { fontSize: 13, fontWeight: '800' },
   tileText: { color: c.text, fontSize: 15, fontWeight: '700' },
   tileMark: { marginLeft: 'auto', fontSize: 18, fontWeight: '900' },
   botMark: { backgroundColor: c.primary, borderRadius: 6, color: c.primaryText, paddingHorizontal: 5, paddingVertical: 2, fontSize: 11, fontWeight: '900' },
-  league: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 },
+  league: { paddingHorizontal: 16, paddingTop: 12 },
   joinCard: { gap: 8, marginBottom: 12 },
   joinTitle: { color: c.text, fontSize: 17, fontWeight: '800' },
   joinText: { color: c.muted, fontSize: 14, lineHeight: 20, marginBottom: 4 },
@@ -405,8 +406,9 @@ const useStyles = themed((c) => StyleSheet.create({
   boardCenter: { alignItems: 'center', gap: 12, marginTop: 24 },
   boardEmpty: { color: c.muted, fontSize: 14, lineHeight: 20, textAlign: 'center', marginTop: 24, paddingHorizontal: 24 },
   boardMe: { color: c.text, fontSize: 14, fontWeight: '700', textAlign: 'center', marginTop: 12 },
-  boardLeave: { alignSelf: 'center', paddingVertical: 12, marginTop: 4 },
-  boardLeaveText: { color: c.faint, fontSize: 13, fontWeight: '600' },
+  report: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16 },
+  boardLeave: { alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 13, marginTop: 12, borderRadius: 22 },
+  boardLeaveText: { color: c.muted, fontSize: 13, lineHeight: 18, textAlign: 'center', fontWeight: '600' },
   listCard: { paddingVertical: 6, paddingHorizontal: 8 },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 6, borderRadius: radius.sm },
   meRow: { backgroundColor: c.correct.bg },

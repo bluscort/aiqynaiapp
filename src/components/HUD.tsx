@@ -46,7 +46,7 @@ export function HUD() {
   const openProfile = () => router.push('/profile');
 
   return (
-    <View style={[styles.row, { paddingTop: insets.top + 8, backgroundColor: c.bg }]}>
+    <View style={[styles.row, { paddingTop: insets.top + 8 }]}>
       <GlassPressable
         onPress={openProfile}
         style={styles.profileTap}

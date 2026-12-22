@@ -16,7 +16,6 @@ import type { Fighter } from '@/lib/duel';
 import { Izyumchik } from '../izyumchik';
 import { journeyFromXp } from '@/lib/progression';
 import { useUserStore } from '@/store/userStore';
-import { Glass } from '../Glass';
 import { themed, useColors } from '@/theme';
 import { Landscape } from './Landscape';
 
@@ -94,7 +93,7 @@ export const Ring = memo(function Ring({ winner = null, lobby = false }: { winne
   return (
     <View style={[styles.scene, { height: arenaHeight }]} pointerEvents="none">
       <Landscape id={journey.current.id} stage={journey.stage} arena />
-      <Glass style={styles.plinth} />
+      <View style={styles.plinth} />
       <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 400 210" preserveAspectRatio="none">
         <Ellipse cx="200" cy="176" rx="168" ry="22" stroke={c.borderStrong} strokeWidth="1.2" fill="none" />
         <Ellipse cx="200" cy="175" rx="153" ry="17" fill="none" stroke={c.borderStrong} strokeWidth="1" strokeDasharray="6 5" />
@@ -111,7 +110,7 @@ export const Ring = memo(function Ring({ winner = null, lobby = false }: { winne
             <Svg width={72} height={72} viewBox="0 0 72 72">
               <Path
                 d="M34 2L41 20 60 9 53 27 71 35 52 41 63 60 42 53 35 70 27 51 7 62 18 41 1 32 21 26 11 9 30 20Z"
-                fill={c.glass}
+                fill={c.surface2}
                 stroke={c.line}
                 strokeWidth="2.5"
               />
@@ -119,9 +118,9 @@ export const Ring = memo(function Ring({ winner = null, lobby = false }: { winne
             </Svg>
           </Animated.View>
           <Animated.View style={[styles.reward, reward]}>
-            <Glass style={styles.gain}>
+            <View style={styles.gain}>
               <Text style={styles.point}>+1</Text>
-            </Glass>
+            </View>
           </Animated.View>
         </>
       )}
@@ -133,6 +132,7 @@ const useStyles = themed((c) =>
   StyleSheet.create({
     scene: { alignItems: 'center', overflow: 'hidden' },
     plinth: {
+      backgroundColor: c.surface,
       position: 'absolute',
       width: '84%',
       height: '21%',
@@ -148,6 +148,7 @@ const useStyles = themed((c) =>
       zIndex: 4,
     },
     gain: {
+      backgroundColor: c.surface2,
       borderRadius: 20,
       paddingHorizontal: 10,
       paddingVertical: 2,

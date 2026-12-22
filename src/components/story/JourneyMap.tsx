@@ -1,3 +1,4 @@
+import { Control } from '../Control';
 import { Glass, GlassPressable } from '../Glass';
 import { Ionicons } from '@expo/vector-icons';
 import { Fragment, useState } from 'react';
@@ -21,11 +22,11 @@ function Trail({ journey }: { journey: Journey }) {
                 <View style={[styles.fill, { width: `${fill * 100}%` }]} />
               </View>
             )}
-            <View style={[styles.stop, i < journey.index && styles.visited, i === journey.index && styles.here]}>
+            <Glass style={styles.stop} tone={i <= journey.index ? 'highlight' : 'plain'}>
               <Text maxFontSizeMultiplier={1.12} style={styles.number}>
                 {level}
               </Text>
-            </View>
+            </Glass>
           </Fragment>
         );
       })}
@@ -57,7 +58,7 @@ export function JourneyMap({ journey }: { journey: Journey }) {
         style={({ pressed }) => [styles.route, pressed && { opacity: 0.8 }]}
       >
         <Ionicons name="map-outline" color={c.text} size={16} />
-        <Text style={styles.name} numberOfLines={1}>
+        <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>
           {title}
         </Text>
         <Trail journey={journey} />
@@ -68,7 +69,7 @@ export function JourneyMap({ journey }: { journey: Journey }) {
         <Modal transparent onRequestClose={close} animationType={reduceMotion ? 'none' : 'fade'}>
           <View style={styles.shade} accessibilityViewIsModal onAccessibilityEscape={close}>
             <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
-            <Glass style={styles.map}>
+            <View style={styles.map}>
               <View style={styles.header}>
                 <Text style={styles.title} accessibilityRole="header">
                   {t('journeyTitle')}
@@ -78,7 +79,7 @@ export function JourneyMap({ journey }: { journey: Journey }) {
                     {journey.index + 1} / {locations.length}
                   </Text>
                 </View>
-                <GlassPressable
+                <Control
                   accessibilityLabel={t('close')}
                   accessibilityRole="button"
                   onPress={close}
@@ -86,14 +87,14 @@ export function JourneyMap({ journey }: { journey: Journey }) {
                   style={styles.close}
                 >
                   <Ionicons name="close" size={21} color={c.text} />
-                </GlassPressable>
+                </Control>
               </View>
               <ScrollView contentContainerStyle={styles.entries}>
                 {locations.map(({ id, level }, i) => {
                   const current = journey.index === i;
                   const locked = i > journey.index;
                   return (
-                    <View key={id} style={[styles.entry, current && styles.selected]} accessible>
+                    <View key={id} style={[styles.entry, current && styles.currentEntry]} accessible>
                       <View style={styles.image}>
                         {locked || (current && journey.stage === 0) ? (
                           <Ionicons name={locked ? 'lock-closed-outline' : 'sparkles-outline'} size={25} color={c.faint} />
@@ -130,7 +131,7 @@ export function JourneyMap({ journey }: { journey: Journey }) {
                 </View>
                 <Text style={styles.summary}>{remaining}</Text>
               </View>
-            </Glass>
+            </View>
           </View>
         </Modal>
       )}
@@ -161,40 +162,35 @@ const useStyles = themed((c) =>
       paddingHorizontal: 3,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.surface2,
-      borderColor: c.border,
-      borderWidth: 1.3,
       borderRadius: 16,
     },
-    here: { borderColor: c.accent, backgroundColor: c.tint },
-    visited: { borderColor: c.accent, backgroundColor: c.tint },
     number: { fontSize: 10.5, fontWeight: '600', color: c.text, fontVariant: ['tabular-nums'] },
     shade: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: c.overlay, padding: 16 },
     map: {
+      backgroundColor: c.bg,
       width: '100%',
       maxWidth: 406,
       maxHeight: '86%',
       borderRadius: 30,
-      backgroundColor: c.glass,
     },
     header: { flexDirection: 'row', padding: 14, alignItems: 'center', gap: 9 },
     title: { fontSize: 19, fontWeight: '700', color: c.text, flexShrink: 1 },
-    counter: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14, backgroundColor: c.tint },
+    counter: { backgroundColor: c.surface2, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14 },
     count: { color: c.text, fontSize: 13, fontWeight: '600' },
-    close: { marginLeft: 'auto', padding: 5, backgroundColor: c.surface2, borderRadius: 20 },
+    close: { marginLeft: 'auto', padding: 7, borderRadius: 20 },
     entries: { gap: 9, paddingHorizontal: 13 },
+    currentEntry: { borderColor: c.accent },
     entry: {
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: c.surface,
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: c.surface2,
-      borderWidth: 1.8,
-      borderColor: c.border,
-      padding: 7,
+      padding: 9,
       paddingRight: 12,
       gap: 11,
       borderRadius: 17,
     },
-    selected: { backgroundColor: c.tint, borderColor: c.accent },
     image: {
       alignItems: 'center',
       justifyContent: 'center',
