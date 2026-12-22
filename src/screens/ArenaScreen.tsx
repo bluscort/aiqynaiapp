@@ -2,19 +2,20 @@ import { Control } from '@/components/Control';
 import { useTabInset } from '@/components/PagerIndicator';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
 import { Avatar } from '@/components/Avatar';
 import { RewardCount } from '@/components/RewardCount';
 import { Ring } from '@/components/story/Ring';
 import { QuestButton } from '@/components/story/QuestButton';
-import { BATTLE_MS, planRound, startDuel, stepDuel, type Duel } from '@/lib/duel';
+import { BATTLE_MS, planRound, startDuel, stepDuel, type Duel, type Fighter } from '@/lib/duel';
 import { Card, PrimaryButton, Segmented } from '@/components/ui';
-import type { Question } from '@/data/questions';
+import { useOnlineDuel, duelResult } from '@/hooks/useOnlineDuel';
+import type { Question, QuestionText } from '@/data/questions';
 import { useLang, useT, type StringKey } from '@/i18n';
 import { initials } from '@/lib/format';
-import { fetchBoard, isBoardAvailable, leaveBoard, reportRow, syncBoard, type Board, type BoardRow } from '@/lib/leaderboard';
+import { fetchBoard, isBoardAvailable, leaveBoard, reportRow, syncBoard, type Board, type BoardRow, type OnlineDuel } from '@/lib/leaderboard';
 import { buildBattleQuiz } from '@/lib/quiz';
 import { DUEL_REWARDS, useUserStore, type DuelOutcome } from '@/store/userStore';
 import { radius, themed, useColors } from '@/theme';
@@ -53,14 +54,6 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
   }, [duel, outcome, questions, recordDuel]);
 
   const winner = duel?.round.winner;
-  useEffect(() => {
-    if (!winner) return;
-    const id = setTimeout(() => {
-      void Haptics.impactAsync(winner === 'user' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Heavy);
-    }, 265);
-    return () => clearTimeout(id);
-  }, [winner]);
-
   const start = () => {
     const qs = buildBattleQuiz(combo);
     recorded.current = false;
@@ -108,42 +101,81 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
     : t(botAnswered ? 'botMiss' : selected !== null ? 'yourMiss' : 'botThinking');
 
   return (
+    <BattleRound index={index} count={questions.length} text={text} correctIndex={q.answer}
+      selected={selected} opponentChoice={botAnswered ? plan.botChoice : null}
+      revealed={revealed} winner={winner ?? null} remainingMs={remainingMs}
+      userScore={duel.scores.user} opponentScore={duel.scores.bot} status={status} answer={answer} />
+  );
+}
+
+// Both battle modes use the same tiles, scoreboard, hit timing and ring.
+function BattleRound({ index, count, text, correctIndex, selected, opponentChoice, revealed,
+  winner, remainingMs, userScore, opponentScore, status, answer, opponent, disabled }: {
+  index: number;
+  count: number;
+  text: QuestionText;
+  correctIndex?: number;
+  selected: number | null;
+  opponentChoice: number | null;
+  revealed: boolean;
+  winner: Fighter | null;
+  remainingMs: number;
+  userScore: number;
+  opponentScore: number;
+  status: string;
+  answer: (i: number) => void;
+  opponent?: string;
+  disabled?: boolean;
+}) {
+  const styles = useStyles();
+  const t = useT();
+  const c = useColors();
+  const compact = useWindowDimensions().height < 740;
+  useEffect(() => {
+    if (!winner) return;
+    const id = setTimeout(() => {
+      void Haptics.impactAsync(winner === 'user' ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Heavy);
+    }, 265);
+    return () => clearTimeout(id);
+  }, [winner]);
+
+  return (
     <View style={styles.play}>
       <View style={styles.scoreboard}>
         <View style={styles.side}>
           <Text style={styles.sideLabel} numberOfLines={1}>{t('you')}</Text>
-          <Text style={styles.sideScore}>{duel.scores.user}</Text>
+          <Text style={styles.sideScore}>{userScore}</Text>
         </View>
         <View style={styles.timer}>
           <Text style={[styles.timerText, remainingMs < 10000 && { color: c.red }]}>{Math.ceil(remainingMs / 1000)}</Text>
         </View>
         <View style={styles.side}>
-          <Text style={styles.sideScore}>{duel.scores.bot}</Text>
-          <Text style={styles.sideLabel} numberOfLines={1}>{t('bot')}</Text>
+          <Text style={styles.sideScore}>{opponentScore}</Text>
+          <Text style={styles.sideLabel} numberOfLines={1}>{opponent ?? t('bot')}</Text>
         </View>
       </View>
       <View style={styles.timeTrack}>
         <View style={[styles.timeFill, { width: `${remainingMs / BATTLE_MS * 100}%` }]} />
       </View>
-      <ScrollView key={index} contentContainerStyle={styles.sheet} showsVerticalScrollIndicator={false}>
-        <Text style={styles.meta}>{t('questionShort', { i: index + 1, n: questions.length })}</Text>
-        <Animated.View entering={FadeIn.duration(150)} style={styles.questionCard}>
-          <Text style={styles.questionText}>{text.q}</Text>
+      <ScrollView key={index} contentContainerStyle={[styles.sheet, compact && styles.compactSheet]} showsVerticalScrollIndicator={false}>
+        <Text style={styles.meta}>{t('questionShort', { i: index + 1, n: count })}</Text>
+        <Animated.View entering={FadeIn.duration(150)} style={[styles.questionCard, compact && styles.compactQuestion]}>
+          <Text style={[styles.questionText, compact && styles.compactText]}>{text.q}</Text>
         </Animated.View>
         <View style={styles.tiles}>
           {text.options.map((option, i) => {
             const tile = c.answers[i % c.answers.length]!;
-            const correct = revealed && i === q.answer;
-            const wrong = selected === i && i !== q.answer;
+            const correct = revealed && i === correctIndex;
+            const wrong = selected === i && i !== correctIndex;
             return (
               <Control
                 key={i}
                 accessibilityRole="button"
-                disabled={selected !== null || revealed}
+                disabled={disabled || selected !== null || revealed}
                 tone={correct ? 'correct' : wrong ? 'wrong' : 'plain'}
                 onPress={() => answer(i)}
                 style={({ pressed }) => [
-                  styles.tile, pressed && styles.tilePressed,
+                  styles.tile, compact && styles.compactTile, pressed && styles.tilePressed,
                   revealed && !correct && !wrong && { opacity: 0.68 },
                 ]}
               >
@@ -151,7 +183,7 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
                   <View style={[styles.tileBadge, { backgroundColor: tile.bg }]}>
                     <Text style={[styles.tileBadgeText, { color: tile.ink }]}>{tile.letter}</Text>
                   </View>
-                  {botAnswered && i === plan.botChoice && <Text style={styles.botMark}>AI</Text>}
+                  {i === opponentChoice && <Text style={styles.botMark}>{opponent ? initials(opponent) : 'AI'}</Text>}
                   {(correct || wrong) && <Text style={[styles.tileMark, { color: correct ? c.green : c.red }]}>{correct ? '✓' : '✗'}</Text>}
                 </View>
                 <Text style={styles.tileText}>{option}</Text>
@@ -161,15 +193,78 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
         </View>
       </ScrollView>
       <Text accessibilityLiveRegion="polite" style={styles.botStatus}>{status}</Text>
-      <Ring winner={winner} />
+      <Ring winner={winner} humanOpponent={!!opponent} />
     </View>
+  );
+}
+
+type Online = ReturnType<typeof useOnlineDuel>;
+
+function Versus({ match: m, online }: { match: OnlineDuel; online: Online }) {
+  const { busy, send, error } = online;
+  const t = useT();
+  const lang = useLang();
+  const styles = useStyles();
+  const tabInset = useTabInset();
+  const pending = m.state === 'pending';
+  const starting = m.state === 'playing';
+  if (starting && m.question) {
+    const status = m.revealed
+      ? t(m.winner === 'user' ? 'yourHit' : m.winner ? 'duelHit' : 'bothMiss')
+      : t(m.opponentAnswered ? 'duelMiss' : m.selected !== null ? 'duelWaitTurn' : 'botThinking');
+    return (
+      <BattleRound index={m.turn} count={5} text={m.question[lang]} correctIndex={m.question.answer}
+        selected={m.selected} opponentChoice={m.opponentChoice} revealed={m.revealed}
+        winner={m.winner === 'opponent' ? 'bot' : m.winner} remainingMs={m.timeLeft}
+        userScore={m.score} opponentScore={m.opponentScore} opponent={m.opponent}
+        status={error ? t('duelOffline') : status} disabled={busy || !m.timeLeft}
+        answer={choice => {
+          void Haptics.selectionAsync();
+          void send({ command: 'answer', id: m.id, turn: m.turn, choice });
+        }} />
+    );
+  }
+
+  const outcome = m.state === 'done' ? duelResult(m) : null;
+  const title = outcome ?? (pending ? (m.outgoing ? 'duelWaiting' : 'duelIncoming') :
+    starting ? 'duelStart' : m.state === 'expired' ? 'duelExpired' :
+      m.state === 'declined' ? 'duelDeclined' : 'duelCancelled');
+  const time = Math.max(0, Math.ceil((m.timeLeft - (starting ? BATTLE_MS : 0)) / 1000));
+  return (
+    <ScrollView contentContainerStyle={[styles.lobby, { paddingBottom: starting ? 0 : tabInset }]}>
+      <View style={styles.lobbyIntro}>
+        <Text style={styles.meta}>{t('you')}  ·  {m.opponent}</Text>
+        <Text style={styles.lobbyTitle}>{t(title)}</Text>
+        {(pending || starting) && <Text style={styles.resultScore}>{time}</Text>}
+        {outcome && <>
+          <Text style={styles.resultScore}>{m.score} : {m.opponentScore}</Text>
+          <Text style={styles.lobbyText}>{t(outcome === 'win' ? 'winSub' : outcome === 'lose' ? 'loseSub' : 'drawSub')}</Text>
+          {DUEL_REWARDS[outcome].coins > 0 && <RewardCount kind="stars" earned value={DUEL_REWARDS[outcome].coins} size={16} />}
+        </>}
+        {!!error && <Text style={styles.boardNotice}>{t('duelOffline')}</Text>}
+      </View>
+      <Ring lobby humanOpponent />
+      <View style={styles.lobbyActions}>
+        {(pending || starting) && <Text style={styles.lobbyText}>{t('battleRules')}</Text>}
+        {pending && !m.outgoing && (
+          <PrimaryButton label={t('duelAccept')} disabled={busy} onPress={() => void send({ command: 'accept', id: m.id })} />
+        )}
+        {pending && (
+          <PrimaryButton tone="ghost" label={t(m.outgoing ? 'cancel' : 'duelDecline')} disabled={busy}
+            onPress={() => void send({ command: m.outgoing ? 'cancel' : 'decline', id: m.id })} />
+        )}
+        {!pending && !starting && (
+          <PrimaryButton label={t('segLeague')} disabled={busy} onPress={() => void send({ command: 'dismiss', id: m.id })} />
+        )}
+      </View>
+    </ScrollView>
   );
 }
 
 // ── Leaderboard ─────────────────────────────────────────────────────────
 
 /** Real leaderboard: students who opted in, ranked by XP (supabase/functions/leaderboard). */
-function League() {
+function League({ online }: { online: Online }) {
   const tabInset = useTabInset();
   const t = useT();
   const c = useColors();
@@ -241,6 +336,7 @@ function League() {
   }
 
   const myId = board?.me?.publicId;
+  const canInvite = joined && myId && !board?.me?.hidden;
   const rows = (board?.top ?? []).filter((r) => r.publicId === myId || !hiddenRows.includes(r.publicId));
   const medal = (rank: number) => (rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : String(rank));
   const meInTop = rows.some((r) => r.publicId === myId);
@@ -257,6 +353,12 @@ function League() {
           <Text style={styles.joinText}>{t('boardJoinText')}</Text>
           <PrimaryButton label={busy ? '…' : t('boardJoin')} onPress={() => void join()} disabled={busy} />
         </Card>
+      )}
+      {canInvite && rows.some(r => r.publicId !== myId) && (
+        <Text style={styles.boardNotice}>{t('duelInfo')}</Text>
+      )}
+      {online.error && (
+        <Text style={styles.boardNotice}>{t(online.error === 'busy' ? 'duelBusy' : 'duelUnavailable')}</Text>
       )}
       {!!notice && <Text style={styles.boardNotice}>{notice}</Text>}
 
@@ -289,9 +391,17 @@ function League() {
                     {r.name}
                     {me ? ` · ${t('you')}` : ''}
                   </Text>
-                  <Text style={styles.rowSub}>Lvl {r.level}</Text>
+                  <Text style={styles.rowSub} numberOfLines={1} adjustsFontSizeToFit>
+                    Lvl {r.level} · {r.xp.toLocaleString('ru-RU')} XP
+                  </Text>
                 </View>
-                <Text style={styles.rowXp}>{r.xp.toLocaleString('ru-RU')} XP</Text>
+                {!me && canInvite && (
+                  <Control tone="primary" style={styles.challenge} disabled={online.busy}
+                    accessibilityLabel={t('duelWho', { name: r.name })}
+                    onPress={() => void online.send({ command: 'invite', target: r.publicId })}>
+                    <Text style={styles.challengeLabel}>{t('duelChallenge')}</Text>
+                  </Control>
+                )}
                 {!me && (
                   <Control onPress={() => report(r)} style={styles.report} hitSlop={5} accessibilityRole="button" accessibilityLabel={t('boardReport')}>
                     <Ionicons name="flag-outline" size={16} color={c.faint} />
@@ -322,9 +432,11 @@ function League() {
 
 export function ArenaScreen({
   onBattleChange,
+  visible,
   initialSegment,
 }: {
   onBattleChange: (playing: boolean) => void;
+  visible: boolean;
   /** Screenshot mode only: open on the leaderboard. */
   initialSegment?: 'battle' | 'league';
 }) {
@@ -336,13 +448,17 @@ export function ArenaScreen({
   }, [initialSegment]);
   const [playing, setPlaying] = useState(false);
 
-  const handlePlaying = useCallback(
-    (p: boolean) => {
-      setPlaying(p);
-      onBattleChange(p);
-    },
-    [onBattleChange],
-  );
+  const online = useOnlineDuel(visible && !playing);
+  const inDuel = online.match?.state === 'playing';
+  useEffect(() => {
+    onBattleChange(visible && (playing || (inDuel && !online.error)));
+  }, [onBattleChange, visible, playing, inDuel, online.error]);
+  const matchId = online.match?.id;
+  useEffect(() => {
+    if (matchId) setSegment('league');
+  }, [matchId]);
+
+  if (online.match && !playing) return <Versus match={online.match} online={online} />;
 
   return (
     <View style={styles.flex}>
@@ -358,7 +474,7 @@ export function ArenaScreen({
           />
         </View>
       )}
-      {segment === 'battle' ? <Battle onPlayingChange={handlePlaying} /> : <League />}
+      {segment === 'battle' ? <Battle onPlayingChange={setPlaying} /> : <League online={online} />}
     </View>
   );
 }
@@ -384,6 +500,10 @@ const useStyles = themed((c) => StyleSheet.create({
   timeTrack: { height: 3, marginHorizontal: 16, borderRadius: 2, overflow: 'hidden', backgroundColor: c.border },
   timeFill: { height: '100%', backgroundColor: c.accent },
   sheet: { paddingHorizontal: 15, paddingVertical: 10, gap: 9, flexGrow: 1 },
+  compactSheet: { paddingVertical: 6, gap: 6 },
+  compactQuestion: { paddingVertical: 8, minHeight: 58 },
+  compactText: { fontSize: 16, lineHeight: 20 },
+  compactTile: { paddingVertical: 7, minHeight: 68, gap: 3 },
   meta: { color: c.muted, fontSize: 13, fontWeight: '800', textAlign: 'center' },
   questionCard: { backgroundColor: c.surface, paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.lg, minHeight: 75, justifyContent: 'center', flexGrow: 1 },
   questionText: { color: c.text, fontSize: 17, lineHeight: 23, fontWeight: '700', textAlign: 'center' },
@@ -410,7 +530,7 @@ const useStyles = themed((c) => StyleSheet.create({
   boardLeave: { alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 13, marginTop: 12, borderRadius: 22 },
   boardLeaveText: { color: c.muted, fontSize: 13, lineHeight: 18, textAlign: 'center', fontWeight: '600' },
   listCard: { paddingVertical: 6, paddingHorizontal: 8 },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 6, borderRadius: radius.sm },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 9, paddingHorizontal: 6, borderRadius: radius.sm },
   meRow: { backgroundColor: c.correct.bg },
   rank: { width: 26, textAlign: 'center', color: c.muted, fontSize: 14, fontWeight: '800' },
   avatar: {
@@ -424,6 +544,7 @@ const useStyles = themed((c) => StyleSheet.create({
   avatarText: { color: c.text, fontSize: 12, fontWeight: '800' },
   rowName: { color: c.text, fontSize: 14, fontWeight: '700' },
   rowSub: { color: c.faint, fontSize: 12 },
-  rowXp: { color: c.text, fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
+  challenge: { minHeight: 42, paddingHorizontal: 12, alignItems: 'center', justifyContent: 'center', borderRadius: 21 },
+  challengeLabel: { color: c.primaryText, fontSize: 13, fontWeight: '700' },
   gap: { color: c.faint, textAlign: 'center' },
 }));

@@ -1,3 +1,4 @@
+import type { Question } from '@/data/questions';
 import { levelFromXp } from '@/lib/format';
 import { useUserStore } from '@/store/userStore';
 import { ENDPOINT, authHeaders } from './ai';
@@ -36,10 +37,11 @@ function playerId(): string {
   return id;
 }
 
-async function call<T>(action: string, extra: Record<string, unknown> = {}): Promise<T> {
+async function call<T>(action: string, extra: Record<string, unknown> = {}, signal?: AbortSignal): Promise<T> {
   if (!ENDPOINT) throw new Error('unavailable');
   const res = await fetch(`${ENDPOINT}/leaderboard`, {
     method: 'POST',
+    signal,
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({ action, playerId: playerId(), ...extra }),
   });
@@ -81,5 +83,40 @@ export async function reportRow(publicId: string): Promise<void> {
     await call('report', { publicId });
   } catch {
     // Hidden locally either way.
+  }
+}
+
+export interface OnlineDuel {
+  id: string;
+  state: 'pending' | 'playing' | 'done' | 'expired' | 'declined' | 'cancelled';
+  outgoing: boolean;
+  opponent: string;
+  opponentId: string;
+  timeLeft: number;
+  turn: number;
+  question: (Omit<Question, 'id' | 'answer'> & { answer?: number }) | null;
+  selected: number | null;
+  opponentAnswered: boolean;
+  opponentChoice: number | null;
+  revealed: boolean;
+  winner: 'user' | 'opponent' | null;
+  score: number;
+  opponentScore: number;
+  won: Question['subject'][];
+}
+
+export type DuelCommand =
+  | { command: 'sync' }
+  | { command: 'invite'; target: string }
+  | { command: 'accept' | 'decline' | 'cancel' | 'dismiss'; id: string }
+  | { command: 'answer'; id: string; turn: number; choice: number };
+
+export async function requestDuel(command: DuelCommand) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    return (await call<{ match: OnlineDuel | null }>('duel', command, controller.signal)).match;
+  } finally {
+    clearTimeout(timer);
   }
 }

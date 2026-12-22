@@ -13,7 +13,7 @@ import { useUserStore } from '@/store/userStore';
 import { radius, themed, useColors } from '@/theme';
 
 /** Pops when the value changes, so rewards from the Arena or quizzes are visible in the HUD. */
-function Stat({ value, kind }: { value: number; kind: 'streak' | 'stars' }) {
+function Stat({ value, kind, onPress }: { value: number; onPress?: () => void; kind: 'streak' | 'stars' }) {
   const scale = useSharedValue(1);
   const prev = useRef(value);
   useEffect(() => {
@@ -23,12 +23,19 @@ function Stat({ value, kind }: { value: number; kind: 'streak' | 'stars' }) {
     }
   }, [value, scale]);
   const styles = useStyles();
+  const t = useT();
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <Animated.View style={style}>
-      <Glass style={styles.statPill}>
-        <RewardCount kind={kind} value={value} />
-      </Glass>
+      {onPress ? (
+        <GlassPressable onPress={onPress} style={styles.statPill} accessibilityLabel={t('shopPacks') + ' · ' + value}>
+          <RewardCount kind={kind} value={value} />
+        </GlassPressable>
+      ) : (
+        <Glass style={styles.statPill}>
+          <RewardCount kind={kind} value={value} />
+        </Glass>
+      )}
     </Animated.View>
   );
 }
@@ -72,7 +79,7 @@ export function HUD() {
       </GlassPressable>
 
       <View style={styles.stats}>
-        <Stat kind="stars" value={coins} />
+        <Stat kind="stars" value={coins} onPress={() => router.push('/shop?tab=stars')} />
         <Stat kind="streak" value={streak} />
       </View>
     </View>

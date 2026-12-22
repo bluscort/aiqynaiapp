@@ -1,3 +1,4 @@
+import { changeOutfit, starDelivery, type Wardrobe, type ItemId, type StarReceipt } from '@/lib/wardrobe';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { create } from 'zustand';
@@ -8,6 +9,7 @@ import { daysBetween, todayKey } from '@/lib/date';
 import type { ExamId } from '@/lib/intlMatcher';
 import { GHOST_MISSED_DAYS, type Mood } from '@/lib/mascot';
 
+export type Grade = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 'applicant';
 export type DuelOutcome = 'win' | 'lose' | 'draw';
 
 export interface DailyAnswer {
@@ -57,7 +59,8 @@ export interface Reminders {
 }
 
 const XP_PER_CORRECT = 10;
-const COINS_PER_CORRECT = 2;
+export const COINS_PER_CORRECT = 2;
+export const STARTING_STARS = 50;
 const SATIETY_PER_CORRECT = 20;
 const PERFECT_BONUS_XP = 20;
 export const REVIVE_MIN_CORRECT = 4;
@@ -69,14 +72,14 @@ export const DUEL_REWARDS: Record<DuelOutcome, { xp: number; coins: number }> = 
   lose: { xp: 10, coins: 0 },
 };
 
-interface PersistedState {
+interface PersistedState extends Wardrobe {
   language: Lang;
   name: string;
-  grade: 10 | 11;
+  grade: Grade;
   targetUniId: string;
   combo: ComboId;
   xp: number;
-  coins: number;
+  deliveredStars: string[];
   streak: number;
   lastFedDate: string | null;
   satiety: number;
@@ -99,6 +102,7 @@ interface PersistedState {
   playerId: string;
   /** Opted in to the public leaderboard. */
   boardJoined: boolean;
+  lastOnlineDuelId?: string;
   /** Leaderboard rows this student reported / hid on their device. */
   hiddenRows: string[];
 }
@@ -106,12 +110,14 @@ interface PersistedState {
 interface UserState extends PersistedState {
   /** Demo-only override of the mascot mood (long-press the mascot). Not persisted. */
   moodPreview: Mood | null;
+  dress: (id: ItemId, action: 'buy' | 'wear' | 'remove') => boolean;
+  deliverStars: (purchase: StarReceipt) => Promise<number | null>;
   setLanguage: (language: Lang) => void;
   updateProfile: (patch: Partial<Pick<PersistedState, 'name' | 'grade' | 'targetUniId' | 'combo'>>) => void;
   setReminders: (patch: Partial<Reminders>) => void;
   setMatcher: (patch: Partial<MatcherInput>) => void;
   completeDailyQuiz: (answers: DailyAnswer[], hardcore: boolean) => DailyResult;
-  recordDuel: (outcome: DuelOutcome, correctSubjects: Subject[]) => { xp: number; coins: number };
+  recordDuel: (outcome: DuelOutcome, correctSubjects: Subject[], id?: string) => { xp: number; coins: number };
   setMoodPreview: (mood: Mood | null) => void;
   setAIConsent: (aiConsent: boolean) => void;
   setPremium: (premium: boolean) => void;
@@ -144,7 +150,10 @@ const initialState: PersistedState = {
   targetUniId: 'satbayev',
   combo: 'math-phys',
   xp: 0,
-  coins: 50,
+  coins: STARTING_STARS,
+  owned: [],
+  outfit: {},
+  deliveredStars: [],
   streak: 0,
   lastFedDate: null,
   satiety: 0,
@@ -168,6 +177,26 @@ export const useUserStore = create<UserState>()(
     (set, get) => ({
       ...initialState,
       moodPreview: null,
+
+      dress: (id, action) => {
+        const next = changeOutfit(get(), id, action);
+        if (!next) return false;
+        set(next);
+        return true;
+      },
+
+      deliverStars: async (purchase) => {
+        const s = get();
+        const grant = starDelivery(purchase, s.deliveredStars);
+        if (!grant) return null;
+        // Zustand persist returns the AsyncStorage write. Persist the balance and transaction
+        // in the same snapshot before finishing, even when retrying a failed write.
+        await set({
+          coins: s.coins + grant.amount,
+          deliveredStars: grant.amount ? [...s.deliveredStars, grant.id] : s.deliveredStars,
+        });
+        return grant.amount;
+      },
 
       setLanguage: (language) => set({ language }),
 
@@ -238,12 +267,14 @@ export const useUserStore = create<UserState>()(
         return { correct, total: answers.length, xp, coins, fed, revived, reviveFailed, streak };
       },
 
-      recordDuel: (outcome, correctSubjects) => {
+      recordDuel: (outcome, correctSubjects, id) => {
+        if (id && id === get().lastOnlineDuelId) return { xp: 0, coins: 0 };
         const reward = DUEL_REWARDS[outcome];
         set((s) => {
           const subjectXp = { ...s.subjectXp };
           for (const subj of correctSubjects) subjectXp[subj] = (subjectXp[subj] ?? 0) + DUEL_SUBJECT_XP;
           return {
+            lastOnlineDuelId: id ?? s.lastOnlineDuelId,
             xp: s.xp + reward.xp,
             coins: s.coins + reward.coins,
             subjectXp,
@@ -293,7 +324,7 @@ export const useUserStore = create<UserState>()(
         return state as PersistedState;
       },
       storage: createJSONStorage(() => AsyncStorage),
-      partialize: ({ moodPreview, setLanguage, updateProfile, setReminders, setMatcher, completeDailyQuiz, recordDuel, setMoodPreview, setAIConsent, setPremium, setAvatarFile, setBoardJoined, hideRow, recordAIQuestion, completeOnboarding, ...persisted }) =>
+      partialize: ({ moodPreview, dress, deliverStars, setLanguage, updateProfile, setReminders, setMatcher, completeDailyQuiz, recordDuel, setMoodPreview, setAIConsent, setPremium, setAvatarFile, setBoardJoined, hideRow, recordAIQuestion, completeOnboarding, ...persisted }) =>
         persisted,
     },
   ),

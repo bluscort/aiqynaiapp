@@ -31,6 +31,39 @@ cp .env.example .env        # fill in EXPO_PUBLIC_AI_ENDPOINT and EXPO_PUBLIC_AI
 
 `ai-chat` adds a system prompt (tone, step-by-step format, no LaTeX, no invented cutoffs), the student's profile, and the matching facts from `_shared/knowledge.ts`. This is the RAG layer. If the endpoint can't be reached before any tokens arrive, the app falls back to the offline tutor.
 
+## Leaderboard and two-player duels
+
+The Arena uses the same Supabase endpoint and anon key as the mentor. Apply the leaderboard and duel migrations to the linked project before deploying the function. Run these commands from the repository root so the deployment includes the shared question bank.
+
+```bash
+supabase db push --dry-run
+supabase db push
+supabase functions deploy leaderboard
+```
+
+Both players opt into the leaderboard. Tap **Duel** on another player's row. The recipient has 45 seconds to accept in the Arena. Invitations are checked while that tab is visible, with no push notifications. The server chooses five questions, keeps the solutions private until the reveal and awards each point to the first correct answer. A device that reconnects can resume the current match. Leaving the leaderboard deletes that player's matches.
+
+Run `tests/duels.sql` in a test database after applying both migrations. The test uses a transaction and rolls it back. Run `node --experimental-strip-types --test tests/game.test.mjs` for the offline tests.
+
+## Izyumchik’s wardrobe and stars
+
+Open Profile and select **Dress up** for owned items or **Shop** to preview all 20 pieces. Tap the star balance to see the earning rules and currency packs. Each student starts with 50 stars and earns 2 per correct daily quiz answer and 15 per Arena win. Previewing never charges the player. Buying an item adds it to the wardrobe and equips it immediately.
+
+The product IDs below are separate from the Premium subscription. Create each as a consumable in [App Store Connect](https://developer.apple.com/help/app-store-connect/manage-in-app-purchases/create-consumable-or-non-consumable-in-app-purchases/) and as a one-time product in [Google Play](https://developer.android.com/google/play/billing/integrate). Choose the live prices in each store. The app displays the localized price supplied by the store.
+
+| Product ID | Stars |
+| --- | ---: |
+| `kz.aiqyn.app.stars.100` | 100 |
+| `kz.aiqyn.app.stars.550` | 550 |
+| `kz.aiqyn.app.stars.1200` | 1,200 |
+| `kz.aiqyn.app.stars.2600` | 2,600 |
+| `kz.aiqyn.app.stars.7000` | 7,000 |
+| `kz.aiqyn.app.stars.18000` | 18,000 |
+
+For local Xcode tests, select [Stars.storekit](tests/Stars.storekit) in the Run scheme’s StoreKit configuration. Its USD prices are test fixtures. Run `node --experimental-strip-types --test tests/shop.test.mjs` for the catalog, spending and transaction replay tests.
+
+Balances, inventory and credited purchase IDs are saved together in the device’s existing AsyncStorage profile. Unfinished orders are retried at startup. The app checks purchases on device. There is no account-based recovery for consumed packs after deletion or across devices, and no server-side purchase verification.
+
 ## World universities (UniPage)
 
 `unipage_universities.csv` (≈36k universities: country, city, QS/THE/ARWU ranks, tuition in USD/year) is compiled into `src/data/worldUniversities.data.ts`:
@@ -55,13 +88,13 @@ app/
   _layout.tsx        Stack + store hydration gate
   index.tsx          HUD + PagerView (Home ↔ Matcher ↔ Arena) + page indicator
   daily-quiz.tsx     5 micro-tests that "feed" the mascot; hardcore revival mode
-  profile.tsx        Modal: name, target uni, grade, subjects, RU/KZ, radar, reminders
+  profile.tsx        Name, target uni, grade or applicant, language, radar, reminders
 src/
   screens/           HomeScreen (mascot ↔ chat transition), MatcherScreen, ArenaScreen
   components/        izyumchik, HUD, PagerIndicator, ChatThread, ChatInput, RichText, RadarChart, ui
   store/userStore.ts Zustand + AsyncStorage persistence (XP, coins, streak, satiety, language…)
   lib/               mascot rules, matcher algorithm, AI client, offline tutor, question generator
-  data/              universities & programs, question bank, leaderboard seed
+  data/              universities & programs, question bank
   i18n/              RU / KZ strings
 supabase/functions/  edge functions
 ```
@@ -80,4 +113,3 @@ supabase/functions/  edge functions
 ## Before production
 
 - The cutoff scores in `src/data/universities.ts` and `_shared/knowledge.ts` are **orientative**. Replace them with official МНВО РК / НЦТ data.
-- The leaderboard is a local demo season. It needs a backend table (for example Supabase) for real rankings.

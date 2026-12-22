@@ -1,3 +1,5 @@
+import { ClosetPreview } from '@/components/ClosetPreview';
+import { GradePicker } from '@/components/GradePicker';
 import { Control, IconButton } from '@/components/Control';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
@@ -9,9 +11,8 @@ import { RewardCount } from '@/components/RewardCount';
 import { RadarChart } from '@/components/RadarChart';
 import { PRIVACY_POLICY_URL, SUPPORT_EMAIL } from '@/config';
 import { Card, Chip, Label, Segmented, Sheet } from '@/components/ui';
-import { COMBOS, SUBJECTS, SUBJECT_LABELS, SUBJECT_SHORT } from '@/data/combos';
-import { resolveTarget } from '@/data/target';
-import { TARGET_UNIVERSITY_IDS, getUniversity } from '@/data/universities';
+import { SUBJECTS, SUBJECT_LABELS, SUBJECT_SHORT } from '@/data/combos';
+import { featuredTargets, resolveTarget } from '@/data/target';
 import { WORLD_UNIVERSITY_COUNT } from '@/data/worldUniversities';
 import { useMascot } from '@/hooks/useMascot';
 import { useLang, useT, type Lang } from '@/i18n';
@@ -118,7 +119,7 @@ export default function Profile() {
               {store.name}
             </Text>
             <Text style={styles.sub}>
-              Lvl {levelFromXp(store.xp)} · {t('gradeN', { n: store.grade })}
+              {t('levelLabel')} {levelFromXp(store.xp)}
             </Text>
           </View>
         </View>
@@ -138,6 +139,8 @@ export default function Profile() {
             </View>
           ))}
         </View>
+
+        <ClosetPreview />
 
         <Card style={styles.section}>
           <Label>{t('premiumSection')}</Label>
@@ -210,10 +213,11 @@ export default function Profile() {
           </Control>
           <Text style={styles.uniHint}>{t('uniSearchField', { n: WORLD_UNIVERSITY_COUNT.toLocaleString(lang === 'en' ? 'en-US' : 'ru-RU') })}</Text>
           <View style={styles.chips}>
-            {TARGET_UNIVERSITY_IDS.map((id) => (
+            {featuredTargets.map(({ id, [lang]: title }) => (
               <Chip
+                paired
                 key={id}
-                label={getUniversity(id).short[lang]}
+                label={title}
                 active={store.targetUniId === id}
                 onPress={() => store.updateProfile({ targetUniId: id })}
               />
@@ -221,23 +225,8 @@ export default function Profile() {
           </View>
 
           <View style={styles.divider} />
-          <Label>{t('profileSubjects')}</Label>
-          <View style={styles.chips}>
-            {COMBOS.map((c) => (
-              <Chip paired key={c.id} label={c.short[lang]} active={store.combo === c.id} onPress={() => store.updateProfile({ combo: c.id })} />
-            ))}
-          </View>
-
-          <View style={styles.divider} />
           <Label>{t('grade')}</Label>
-          <Segmented
-            value={store.grade}
-            onChange={(grade) => store.updateProfile({ grade })}
-            options={[
-              { value: 10 as const, label: t('gradeN', { n: 10 }) },
-              { value: 11 as const, label: t('gradeN', { n: 11 }) },
-            ]}
-          />
+          <GradePicker value={store.grade} onChange={(grade) => store.updateProfile({ grade })} />
         </Card>
 
         <Card style={styles.section}>

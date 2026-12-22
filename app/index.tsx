@@ -89,6 +89,7 @@ export default function Main() {
         </View>
         <View key="arena" style={[styles.flex, { paddingBottom: battleActive ? insets.bottom : 0 }]}>
           <ArenaScreen
+            visible={page === 2}
             onBattleChange={onBattleChange}
             initialSegment={SCREENSHOT_MODE && params.seg === 'league' ? 'league' : undefined}
           />

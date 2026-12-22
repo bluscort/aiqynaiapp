@@ -15,7 +15,7 @@ export interface TutorContext {
   name: string;
   universityShort: string;
   comboLabel: string;
-  grade: number;
+  grade: number | 'applicant';
   /** Facts about the target / mentioned world universities, for the AI server (see lib/uniKnowledge). */
   universityFacts?: string[];
 }

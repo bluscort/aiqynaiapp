@@ -17,12 +17,16 @@ import { SvgXml } from 'react-native-svg';
 import { useT } from '@/i18n';
 import type { Mood } from '@/lib/mascot';
 import type { PlushPose } from '@/lib/plush';
+import { useUserStore } from '@/store/userStore';
+import type { Outfit } from '@/lib/wardrobe';
+import { dressLayers } from './wardrobeArt';
 import * as art from './artwork';
 import { boxer, robot } from './boxing';
 import { motion, poseAt } from './motion';
 
 interface Props {
   mood: Mood;
+  outfit?: Outfit;
   size?: number;
   thinking?: boolean;
   tumbling?: boolean;
@@ -43,6 +47,7 @@ const Drawing = memo(function Drawing({ paths }: { paths: string }) {
 
 export const Izyumchik = memo(function Izyumchik({
   mood,
+  outfit,
   size = 180,
   thinking,
   tumbling,
@@ -53,6 +58,8 @@ export const Izyumchik = memo(function Izyumchik({
   onPress,
   onLongPress,
 }: Props) {
+  const equipped = useUserStore(s => s.outfit);
+  const clothes = dressLayers(fighter === 'bot' ? {} : outfit ?? equipped);
   const layers = fighter === 'bot' ? robot : fighter ? boxer : art;
   const t = useT();
   const expression = thinking ? 'thinking' : mood;
@@ -114,8 +121,12 @@ export const Izyumchik = memo(function Izyumchik({
   const body = useAnimatedStyle(() => ({ opacity: pose.value.bodyOpacity }));
   const left = useAnimatedStyle(() => ({ transform: [{ rotate: `${pose.value.left}deg` }] }));
   const right = useAnimatedStyle(() => ({ transform: [{ rotate: `${pose.value.right}deg` }] }));
-  const paw = useAnimatedStyle(() => ({ transform: [{ rotate: `${pose.value.paw}deg` }] }));
+  const paw = useAnimatedStyle(() => ({
+    zIndex: tumbling && (joints?.value.fold ?? 0) > 0.5 ? 1 : 0,
+    transform: [{ rotate: `${pose.value.paw}deg` }],
+  }));
   const wave = useAnimatedStyle(() => ({
+    zIndex: tumbling && (joints?.value.fold ?? 0) < -0.5 ? 1 : 0,
     transform: [{ rotate: `${pose.value.arm}deg` }, { scaleX: 1 + 0.45 * Math.max(0, strike?.value ?? 0) }],
   }));
   const head = useAnimatedStyle(() => ({
@@ -150,24 +161,26 @@ export const Izyumchik = memo(function Izyumchik({
       accessibilityRole="button"
       accessibilityLabel={t(`mascot_${expression}`)}
     >
-      <Animated.View style={[styles.layer, shadow]} pointerEvents="none">
-        <Drawing paths={art.shadow} />
-      </Animated.View>
+      {!joints && !fighter && (
+        <Animated.View style={[styles.layer, shadow]} pointerEvents="none">
+          <Drawing paths={art.shadow} />
+        </Animated.View>
+      )}
       <Animated.View style={[styles.layer, lift]} pointerEvents="none">
         <Animated.View style={[styles.layer, body]}>
           <Animated.View style={[styles.left, left]}>
-            <Drawing paths={layers.leftFoot} />
+            <Drawing paths={layers.leftFoot + (clothes.leftFoot ?? '')} />
           </Animated.View>
           <Animated.View style={[styles.right, right]}>
-            <Drawing paths={layers.rightFoot} />
+            <Drawing paths={layers.rightFoot + (clothes.rightFoot ?? '')} />
           </Animated.View>
           <Animated.View style={[styles.paw, paw]}>
-            <Drawing paths={layers.paw} />
+            <Drawing paths={layers.paw + (clothes.paw ?? '')} />
           </Animated.View>
           <Animated.View style={[styles.wave, wave]}>
-            <Drawing paths={layers.wave} />
+            <Drawing paths={layers.wave + (clothes.wave ?? '')} />
           </Animated.View>
-          <Drawing paths={layers.body} />
+          <Drawing paths={layers.body + (clothes.body ?? '')} />
         </Animated.View>
         <Animated.View style={[styles.head, head]}>
           <Animated.View style={[styles.floppy, floppy]}>
@@ -177,12 +190,14 @@ export const Izyumchik = memo(function Izyumchik({
             <Drawing paths={layers.tallEar} />
           </Animated.View>
           <Drawing paths={fighter === 'bot' ? robot.head : art.head + art.expressions[expression] + art.nose} />
+          {clothes.hat && <Drawing paths={clothes.hat} />}
           <Animated.View style={[styles.layer, openEyes]}>
             <Drawing paths={expression === 'critical' && !fighter ? art.tiredEyes : layers.eyes} />
           </Animated.View>
           <Animated.View style={[styles.layer, closedEyes]}>
             <Drawing paths={layers.shutEyes} />
           </Animated.View>
+          {clothes.glasses && <Drawing paths={clothes.glasses} />}
         </Animated.View>
       </Animated.View>
     </Pressable>

@@ -6,6 +6,8 @@ import { BATTLE_MS, startDuel, stepDuel } from '../src/lib/duel.ts';
 import { newPlush, jolt, advance, flex, confine } from '../src/lib/plush.ts';
 import { journeyFromXp, levelFromXp, STAGE_COUNT } from '../src/lib/progression.ts';
 import { starColor, streakColor } from '../src/lib/rewardColors.ts';
+import { STATIC_QUESTIONS } from '../src/data/questions.ts';
+import { duelParams } from '../supabase/functions/leaderboard/duel.ts';
 
 test('the flame changes on each fifth streak day, including after a full palette cycle', () => {
   assert.notDeepEqual(streakColor(0), streakColor(1));
@@ -184,4 +186,53 @@ test('end of a flick keeps its momentum, but a deliberate pause drops straight d
   assert.ok(flick.vy < -700 && Math.abs(flick.vx) < 100);
   assert.deepEqual(throwVelocity(samples, 300), { vx: 0, vy: 0 });
   assert.deepEqual(throwVelocity([], 300), { vx: 0, vy: 0 });
+});
+
+test('a dropped toy folds onto either side at the physical screen edge, then unfolds when picked up', () => {
+  const sides = new Set();
+  for (const [width, height, size] of [[375, 667, 118], [393, 852, 185], [430, 932, 196]]) {
+    for (const vx of [-400, 0, 400]) {
+      const p = Object.assign(newPlush(), { vx, vy: 1250, omega: (vx + 350) / 130, originY: -46 });
+      let resting = false;
+      for (let i = 0; i < 600 && !resting; i++) resting = advance(p, 1 / 120, width, height, size).resting;
+      assert.ok(resting);
+      assert.ok(Math.abs(Math.cos(p.spin)) < 0.25);
+      sides.add(Math.sign(p.spin));
+      const gap = (height / 2 - p.originY - p.y) * 400 / size;
+      assert.ok(gap > 78 && gap < 85, 'body and head should touch the floor');
+      assert.equal(p.y, confine(p, width, height, size).maxY);
+      assert.ok(Math.abs(p.pose.left - p.pose.right) > 8);
+      assert.ok(Math.abs(p.pose.arm - p.pose.paw) > 120);
+      p.landing = p.spin = 0;
+      for (let i = 0; i < 180; i++) flex(p, 1 / 120, true);
+      assert.ok(Math.abs(p.pose.fold) < 0.01);
+      assert.ok(p.pose.left < 0 && p.pose.right > 0);
+    }
+  }
+  assert.equal(sides.size, 2);
+});
+
+test('the server supplies one shuffled set for everyone without revealing explanations', () => {
+  const invite = duelParams('host', { command: 'invite', target: '123456789a', p_questions: [] });
+  const quiz = invite.p_questions;
+  assert.equal(quiz.length, 5);
+  assert.equal(new Set(quiz.map(q => q.ru.q)).size, 5);
+  for (const q of quiz) {
+    const source = STATIC_QUESTIONS.find(s => s.ru.q === q.ru.q);
+    assert.ok(source);
+    for (const lang of ['ru', 'en', 'kk']) {
+      assert.equal(q[lang].options[q.answer], source[lang].options[source.answer]);
+      assert.equal(q[lang].explain, undefined);
+      assert.deepEqual(q[lang].options.toSorted(), source[lang].options.toSorted());
+    }
+  }
+});
+
+test('duel commands validate the round and choice and ignore forged scores or player ids', () => {
+  const id = '20d10a44-a181-4034-8ebf-68e3ce8025fe';
+  const cmd = { command: 'answer', id, turn: 4, choice: 0, p_hash: 'guest', score: 900 };
+  assert.deepEqual(duelParams('host', cmd), { p_hash: 'host', p_action: 'answer', p_id: id, p_turn: 4, p_choice: 0 });
+  for (const patch of [{ id: '-'.repeat(36) }, { turn: 5 }, { turn: -1 }, { choice: 4 }, { choice: 1.2 }, { command: 'win' }]) {
+    assert.equal(duelParams('host', { ...cmd, ...patch }), null);
+  }
 });

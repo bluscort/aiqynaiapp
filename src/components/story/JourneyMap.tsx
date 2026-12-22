@@ -1,38 +1,13 @@
 import { Control } from '../Control';
-import { Glass, GlassPressable } from '../Glass';
+import { GlassPressable } from '../Glass';
 import { Ionicons } from '@expo/vector-icons';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useT } from '@/i18n';
 import { locations, STAGE_COUNT, type Journey } from '@/lib/progression';
 import { themed, useColors } from '@/theme';
 import { Landscape } from './Landscape';
-
-function Trail({ journey }: { journey: Journey }) {
-  const styles = useStyles();
-  return (
-    <View style={styles.row}>
-      {locations.map(({ level }, i) => {
-        const fill = i <= journey.index ? 1 : i === journey.index + 1 ? journey.progress : 0;
-        return (
-          <Fragment key={level}>
-            {i > 0 && (
-              <View style={styles.link}>
-                <View style={[styles.fill, { width: `${fill * 100}%` }]} />
-              </View>
-            )}
-            <Glass style={styles.stop} tone={i <= journey.index ? 'highlight' : 'plain'}>
-              <Text maxFontSizeMultiplier={1.12} style={styles.number}>
-                {level}
-              </Text>
-            </Glass>
-          </Fragment>
-        );
-      })}
-    </View>
-  );
-}
 
 export function JourneyMap({ journey }: { journey: Journey }) {
   const t = useT();
@@ -61,7 +36,6 @@ export function JourneyMap({ journey }: { journey: Journey }) {
         <Text style={styles.name} numberOfLines={1} adjustsFontSizeToFit>
           {title}
         </Text>
-        <Trail journey={journey} />
         <Ionicons name="chevron-forward" color={c.muted} size={14} />
       </GlassPressable>
 
@@ -141,30 +115,18 @@ export function JourneyMap({ journey }: { journey: Journey }) {
 
 const useStyles = themed((c) =>
   StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center' },
     route: {
       alignSelf: 'flex-end',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
       maxWidth: '100%',
-      paddingLeft: 10,
+      paddingLeft: 13,
       paddingRight: 6,
-      paddingVertical: 6,
+      paddingVertical: 10,
       borderRadius: 24,
     },
-    name: { fontSize: 12, fontWeight: '600', color: c.text, flexShrink: 1 },
-    link: { width: 20, height: 3, overflow: 'hidden', backgroundColor: c.surface2 },
-    fill: { height: '100%', backgroundColor: c.accent },
-    stop: {
-      minWidth: 23,
-      height: 23,
-      paddingHorizontal: 3,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: 16,
-    },
-    number: { fontSize: 10.5, fontWeight: '600', color: c.text, fontVariant: ['tabular-nums'] },
+    name: { fontSize: 13, fontWeight: '600', color: c.text, flexShrink: 1 },
     shade: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: c.overlay, padding: 16 },
     map: {
       backgroundColor: c.bg,
@@ -206,6 +168,7 @@ const useStyles = themed((c) =>
     caption: { fontSize: 13, fontWeight: '600', color: c.muted },
     activeText: { fontSize: 12, fontWeight: '600', color: c.accent },
     footer: { margin: 17, gap: 8 },
+    fill: { height: '100%', backgroundColor: c.accent },
     track: { height: 6, backgroundColor: c.surface2, borderRadius: 5, overflow: 'hidden' },
     summary: { fontSize: 14, fontWeight: '700', color: c.text, textAlign: 'center' },
   }),

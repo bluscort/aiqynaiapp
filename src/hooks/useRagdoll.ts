@@ -131,6 +131,7 @@ export function useRagdoll(size: number) {
     playing.current = true;
     setActive(true);
     const p = toy.current;
+    p.landing = 0;
     p.vx = (p.x > 0 ? -1 : 1) * (340 + Math.random() * 430);
     p.vy = -740;
     p.omega = p.vx / 95;
@@ -171,8 +172,10 @@ export function useRagdoll(size: number) {
         field.content = box.height;
         stageH.value = box.height;
       }
-      originY.value = field.top + (field.content - field.h) / 2;
-      toy.current.originY = originY.value;
+      // The UI-thread shared value may still contain the previous layout on first drag.
+      const offset = field.top + (field.content - field.h) / 2;
+      toy.current.originY = offset;
+      originY.value = offset;
       if (playing.current && game.current.phase !== 'ready') startLoop();
     },
     [originY, stageH, startLoop],
@@ -197,6 +200,7 @@ export function useRagdoll(size: number) {
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         const p = toy.current;
+        p.landing = 0;
         const caught = grab(game.current);
         if (caught.score > game.current.score) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         update(caught);

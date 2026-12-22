@@ -21,12 +21,14 @@ import { Landscape } from './Landscape';
 
 function Corner({
   side,
+  humanOpponent,
   winner,
   time,
   size,
   gap,
 }: {
   side: Fighter;
+  humanOpponent?: boolean;
   winner: Fighter | null;
   time: SharedValue<number>;
   size: number;
@@ -56,17 +58,17 @@ function Corner({
   const styles = useStyles();
   return (
     <Animated.View style={[styles.corner, move]}>
-      <Izyumchik mood="happy" fighter={side} size={size} strike={punch} />
+      <Izyumchik mood="happy" fighter={humanOpponent ? 'user' : side} outfit={side === 'bot' ? {} : undefined} size={size} strike={punch} />
     </Animated.View>
   );
 }
 
-export const Ring = memo(function Ring({ winner = null, lobby = false }: { winner?: Fighter | null; lobby?: boolean }) {
+export const Ring = memo(function Ring({ winner = null, lobby = false, humanOpponent = false }: { winner?: Fighter | null; lobby?: boolean; humanOpponent?: boolean }) {
   const { width, height } = useWindowDimensions();
   const styles = useStyles();
   const c = useColors();
   const journey = journeyFromXp(useUserStore((s) => s.xp));
-  const arenaHeight = Math.min(width * 0.61, Math.max(138, height * (lobby ? 0.29 : 0.25)));
+  const arenaHeight = Math.min(width * 0.61, Math.max(120, height * (lobby ? 0.29 : height < 740 ? 0.2 : 0.25)));
   const size = Math.min(width * 0.4, arenaHeight * 0.75);
   const gap = width * 0.42;
   const still = useReducedMotion();
@@ -103,7 +105,7 @@ export const Ring = memo(function Ring({ winner = null, lobby = false }: { winne
         ))}
       </Svg>
       <Corner side="user" winner={winner} time={time} size={size} gap={gap} />
-      <Corner side="bot" winner={winner} time={time} size={size} gap={gap} />
+      <Corner side="bot" humanOpponent={humanOpponent} winner={winner} time={time} size={size} gap={gap} />
       {winner && (
         <>
           <Animated.View style={[styles.burst, burst]}>

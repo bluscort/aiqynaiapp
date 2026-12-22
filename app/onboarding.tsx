@@ -1,3 +1,5 @@
+import { GradePicker } from '@/components/GradePicker';
+import type { Grade } from '@/store/userStore';
 import { Control } from '@/components/Control';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -63,7 +65,7 @@ export default function Onboarding() {
   const [input, setInput] = useState('');
 
   // Answers collected along the way.
-  const answers = useRef<{ name: string; targetId: string; grade: 10 | 11; combo?: ComboId; score?: number }>({
+  const answers = useRef<{ name: string; targetId: string; grade: Grade; combo?: ComboId; score?: number }>({
     name: '',
     targetId: DEFAULT_TARGET,
     grade: 11,
@@ -166,7 +168,7 @@ export default function Onboarding() {
     say([t('obUniUnknownReply'), t('obAskGrade')], 'grade');
   };
 
-  const pickGrade = (grade: 10 | 11, label: string) => {
+  const pickGrade = (grade: Grade, label: string) => {
     answers.current.grade = grade;
     reply(label);
     if (exam.current === 'unt') say(t('obAskCombo'), 'combo');
@@ -308,13 +310,7 @@ export default function Onboarding() {
           </View>
         )}
 
-        {step === 'grade' && (
-          <View style={styles.chips}>
-            <Chip label={t('gradeN', { n: 10 })} active={false} onPress={() => pickGrade(10, t('gradeN', { n: 10 }))} />
-            <Chip label={t('gradeN', { n: 11 })} active={false} onPress={() => pickGrade(11, t('gradeN', { n: 11 }))} />
-            <Chip label={t('obGraduated')} active={false} onPress={() => pickGrade(11, t('obGraduated'))} />
-          </View>
-        )}
+        {step === 'grade' && <GradePicker onChange={pickGrade} />}
 
         {step === 'combo' && (
           <View style={styles.chips}>

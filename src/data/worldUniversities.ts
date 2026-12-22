@@ -190,7 +190,10 @@ export function getWorldUniversity(id: string): WorldUniversity | undefined {
  * each group in global-ranking order (the dataset is pre-sorted).
  */
 export function searchWorldUniversities(query: string, limit = 40): WorldUniversity[] {
-  const q = normalize(query);
+  const q = normalize(query)
+    .replace(/^(казанск.*|қазан.*|кфу|kfu)$/, 'kazan federal university')
+    .replace(/^гарвард.*$/, 'harvard university')
+    .replace(/^(массачусет.*|мит)$/, 'massachusetts institute of technology');
   if (!q) return [];
   const words = q.split(' ');
   const scored: { uni: WorldUniversity; key: number }[] = [];
@@ -250,6 +253,7 @@ export function cheapestWorldUniversities(countryCode: string, limit = 6): World
 
 /** Famous universities as students write them in Russian / Kazakh / slang → UniPage name fragment. */
 const NICKNAMES: [RegExp, string][] = [
+  [/казанск|қазан|кфу/, 'kazan federal university'],
   [/гарвард/, 'harvard university'],
   [/(^|[^а-яa-z])(мит|mit)([^а-яa-z]|$)|массачусет/, 'massachusetts institute of technology'],
   [/оксфорд/, 'university of oxford'],

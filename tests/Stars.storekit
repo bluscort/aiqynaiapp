@@ -1,0 +1,137 @@
+{
+  "identifier": "F8B7E2AC",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "0.99",
+      "familyShareable": false,
+      "internalID": "6809100100",
+      "localizations": [
+        {
+          "description": "Add 100 stars to your balance.",
+          "displayName": "100 Stars",
+          "locale": "en_US"
+        },
+        {
+          "description": "Звёзды для гардероба Изюмчика.",
+          "displayName": "100 звёзд",
+          "locale": "ru_RU"
+        }
+      ],
+      "productID": "kz.aiqyn.app.stars.100",
+      "referenceName": "Stars 100",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "4.99",
+      "familyShareable": false,
+      "internalID": "6809100101",
+      "localizations": [
+        {
+          "description": "Add 550 stars to your balance.",
+          "displayName": "550 Stars",
+          "locale": "en_US"
+        },
+        {
+          "description": "Звёзды для гардероба Изюмчика.",
+          "displayName": "550 звёзд",
+          "locale": "ru_RU"
+        }
+      ],
+      "productID": "kz.aiqyn.app.stars.550",
+      "referenceName": "Stars 550",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "9.99",
+      "familyShareable": false,
+      "internalID": "6809100102",
+      "localizations": [
+        {
+          "description": "Add 1200 stars to your balance.",
+          "displayName": "1200 Stars",
+          "locale": "en_US"
+        },
+        {
+          "description": "Звёзды для гардероба Изюмчика.",
+          "displayName": "1200 звёзд",
+          "locale": "ru_RU"
+        }
+      ],
+      "productID": "kz.aiqyn.app.stars.1200",
+      "referenceName": "Stars 1200",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "19.99",
+      "familyShareable": false,
+      "internalID": "6809100103",
+      "localizations": [
+        {
+          "description": "Add 2600 stars to your balance.",
+          "displayName": "2600 Stars",
+          "locale": "en_US"
+        },
+        {
+          "description": "Звёзды для гардероба Изюмчика.",
+          "displayName": "2600 звёзд",
+          "locale": "ru_RU"
+        }
+      ],
+      "productID": "kz.aiqyn.app.stars.2600",
+      "referenceName": "Stars 2600",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "49.99",
+      "familyShareable": false,
+      "internalID": "6809100104",
+      "localizations": [
+        {
+          "description": "Add 7000 stars to your balance.",
+          "displayName": "7000 Stars",
+          "locale": "en_US"
+        },
+        {
+          "description": "Звёзды для гардероба Изюмчика.",
+          "displayName": "7000 звёзд",
+          "locale": "ru_RU"
+        }
+      ],
+      "productID": "kz.aiqyn.app.stars.7000",
+      "referenceName": "Stars 7000",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "99.99",
+      "familyShareable": false,
+      "internalID": "6809100105",
+      "localizations": [
+        {
+          "description": "Add 18000 stars to your balance.",
+          "displayName": "18000 Stars",
+          "locale": "en_US"
+        },
+        {
+          "description": "Звёзды для гардероба Изюмчика.",
+          "displayName": "18000 звёзд",
+          "locale": "ru_RU"
+        }
+      ],
+      "productID": "kz.aiqyn.app.stars.18000",
+      "referenceName": "Stars 18000",
+      "type": "Consumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

@@ -2,12 +2,14 @@
 // Deploy: supabase functions deploy leaderboard
 // Uses the project's own SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY (provided by Supabase).
 //
-// POST { action: 'get' | 'join' | 'leave' | 'report', playerId, name?, xp?, level?, publicId? }
+// POST { action: 'get' | 'join' | 'leave' | 'report' | 'duel', playerId, name?, xp?, level?, publicId? }
+//   duel   → { match } using the same private installation identity as the leaderboard
 //   get    → { top: Row[], me: { rank, publicId, xp, joined } | null, total }
 //   join   → creates/updates the player's row (also used to sync XP)        → { ok, publicId }
 //   leave  → deletes the player's row                                       → { ok }
 //   report → reports a row; 3 reports from different players hide it      → { ok }
 import { corsHeaders, json } from '../_shared/cors.ts';
+import { duelParams } from './duel.ts';
 import { rateLimit } from '../_shared/rateLimit.ts';
 
 const URL_ = Deno.env.get('SUPABASE_URL') ?? '';
@@ -130,21 +132,31 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   if (!URL_ || !KEY) return json({ error: 'Supabase env is not set' }, 500);
 
-  const limited = rateLimit(req, 'BOARD', { perMinute: 30, perDay: 1500 });
-  if (limited) return limited;
-
   let body: Record<string, unknown>;
   try {
     body = await req.json();
   } catch {
     return json({ error: 'Invalid JSON' }, 400);
   }
+  if (!body || typeof body !== 'object') return json({ error: 'Invalid body' }, 400);
+  const limited = body.action === 'duel' && body.command !== 'invite'
+    ? rateLimit(req, 'DUEL', { perMinute: 720, perDay: 48000 })
+    : rateLimit(req, 'BOARD', { perMinute: 30, perDay: 1500 });
+  if (limited) return limited;
   const playerId = body.playerId;
   if (typeof playerId !== 'string' || !/^[A-Za-z0-9-]{16,64}$/.test(playerId)) return json({ error: 'bad playerId' }, 400);
   const hash = await sha256(`aiqyn-board:${playerId}`);
 
   try {
     switch (body.action) {
+      case 'duel': {
+        const params = duelParams(hash, body);
+        if (!params) return json({ error: 'invalid' }, 400);
+        const result = await rest('rpc/leaderboard_duel', { method: 'POST', body: JSON.stringify(params) });
+        if (!result.ok) return json({ error: 'db' }, 500);
+        const data = await result.json();
+        return json(data, data?.error ? 409 : 200);
+      }
       case 'get':
         return json(await getBoard(hash));
       case 'join':

@@ -5,11 +5,12 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useMemo, useState } from 'react';
 import { FlatList, Keyboard, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { worldTargetId } from '@/data/target';
-import { TARGET_UNIVERSITY_IDS, UNIVERSITIES, getUniversity } from '@/data/universities';
+import { featuredTargets, worldTargetId } from '@/data/target';
+import { UNIVERSITIES, getUniversity } from '@/data/universities';
 import {
   WORLD_UNIVERSITY_COUNT,
   formatRanks,
+  getWorldUniversity,
   locationLabel,
   normalize,
   searchWorldUniversities,
@@ -55,19 +56,29 @@ export default function UniversityPicker() {
       ? UNIVERSITIES.filter((u) =>
           LANGS.some((l) => normalize(`${u.short[l]} ${u.name[l]} ${u.city[l]}`).includes(q)) || normalize(u.id).includes(q),
         ).map((u) => u.id)
-      : TARGET_UNIVERSITY_IDS;
+      : [];
 
     const world = q ? searchWorldUniversities(deferred, RESULT_LIMIT) : topWorldUniversities(TOP_COUNT);
-    const worldRows: Item[] = world.map((u) => ({
+    const worldRow = (u: (typeof world)[number]): Item => ({
       kind: 'uni',
       key: `w-${u.id}`,
       targetId: worldTargetId(u),
       title: u.name,
       subtitle: locationLabel(u, lang),
       meta: [formatRanks(u, 'card'), fee(u.bachelor?.[0])].filter(Boolean).join('\n'),
-    }));
+    });
 
     const out: Item[] = [];
+    if (!q) {
+      for (const { id } of featuredTargets) {
+        if (!id.startsWith('w:')) out.push(localRow(id));
+        else {
+          const uni = getWorldUniversity(id.slice(2));
+          if (uni) out.push(worldRow(uni));
+        }
+      }
+    }
+    const worldRows = world.filter(u => q || !featuredTargets.some(t => t.id === worldTargetId(u))).map(worldRow);
     if (localIds.length > 0) {
       out.push({ kind: 'header', key: 'h-kz', title: t('uniKzSection') });
       out.push(...localIds.map(localRow));
