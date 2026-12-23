@@ -12,19 +12,17 @@ import { StarShop } from '@/components/StarShop';
 import { thumbnail } from '@/components/izyumchik/wardrobeArt';
 import { PrimaryButton, Segmented, Sheet } from '@/components/ui';
 import { useLang, useT } from '@/i18n';
-import { collection, slots, type Piece, type Slot } from '@/lib/wardrobe';
+import { collection, defaultWeapon, ownsItem, slots, weaponFor, type Piece, type Slot } from '@/lib/wardrobe';
 import { useUserStore } from '@/store/userStore';
 import { themed, useColors } from '@/theme';
 
 type Tab = 'shop' | 'closet' | 'stars';
 const pictures = new Map(collection.map(p => [p.id, thumbnail(p.id)]));
-const first = (slot: Slot) => collection.find(p => p.slot === slot)!;
 
 export default function Shop() {
-  const { tab: initial } = useLocalSearchParams<{ tab?: string }>();
+  const { tab: initial, slot: initialSlot } = useLocalSearchParams<{ tab?: string; slot?: string }>();
   const [tab, setTab] = useState<Tab>(initial === 'closet' || initial === 'stars' ? initial : 'shop');
-  const [slot, setSlot] = useState<Slot>('tops');
-  const [selection, select] = useState<Piece | null>(first('tops'));
+  const [slot, setSlot] = useState<Slot>(initialSlot === 'weapons' ? 'weapons' : 'tops');
   const styles = useStyles();
   const c = useColors();
   const t = useT();
@@ -32,20 +30,26 @@ export default function Shop() {
   const insets = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();
   const compact = height < 750;
+  const wideCards = width / fontScale < 320;
   const balance = useUserStore(s => s.coins);
   const owned = useUserStore(s => s.owned);
   const outfit = useUserStore(s => s.outfit);
   const dress = useUserStore(s => s.dress);
+  const initialItem = (key: Slot) => collection.find(item =>
+    key === 'weapons' ? item.id === weaponFor(outfit.weapons) : item.slot === key)!;
+  const [selection, select] = useState<Piece | null>(() => initialItem(slot));
   const shopping = tab === 'shop';
   const chosen = shopping ? selection : null;
-  const equipped = outfit[slot];
+  const armed = slot === 'weapons';
+  const equipped = armed ? weaponFor(outfit.weapons) : outfit[slot];
+  const equippedLabel = t(armed ? 'equippedWeapon' : 'wornItem');
   const preview = chosen ? { ...outfit, [slot]: chosen.id } : outfit;
-  const items = collection.filter(i => i.slot === slot && (shopping || owned.includes(i.id)));
-  const has = chosen && owned.includes(chosen.id);
+  const items = collection.filter(i => i.slot === slot && (shopping || ownsItem(owned, i.id)));
+  const has = chosen && ownsItem(owned, chosen.id);
   const missing = chosen && !has ? Math.max(0, chosen.cost - balance) : 0;
   const worn = chosen?.id === equipped;
   const switchTab = (value: Tab) => {
-    if (value === 'closet' && !owned.some(id => collection.some(p => p.id === id && p.slot === slot))) {
+    if (value === 'closet' && !armed && !owned.some(id => collection.some(p => p.id === id && p.slot === slot))) {
       const available = collection.find(p => owned.includes(p.id));
       if (available) chooseSlot(available.slot);
     }
@@ -53,12 +57,12 @@ export default function Shop() {
   };
   const chooseSlot = (value: Slot) => {
     setSlot(value);
-    select(first(value));
+    select(initialItem(value));
   };
   const tryOn = (item: Piece) => {
     void Haptics.selectionAsync();
     if (shopping) select(item);
-    else dress(item.id, equipped === item.id ? 'remove' : 'wear');
+    else if (!armed || equipped !== item.id) dress(item.id, equipped === item.id ? 'remove' : 'wear');
   };
   const apply = () => {
     if (!chosen) return;
@@ -89,8 +93,9 @@ export default function Shop() {
       </View>
       <ScrollView key={tab} showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scroll, { paddingBottom: tab === 'stars' ? insets.bottom + 20 : 12 }]}>
         {tab === 'stars' ? <StarShop /> : <>
-          <View style={styles.stage}>
-            <FittingRoom outfit={preview} size={Math.min(width * 0.64, compact ? 144 : Math.round(height * 0.235), 227)} />
+          <View style={[styles.stage, armed && compact && styles.compactStage]}>
+            <FittingRoom outfit={preview} armed={armed}
+              size={Math.min(width * 0.64, armed ? height * 0.19 : compact ? 144 : height * 0.235, 227)} />
             {!shopping && Object.values(outfit).some(Boolean) && (
               <Control accessibilityLabel={t('shopRemoveAll')} style={styles.clearAll} onPress={() => {
                 for (const id of Object.values(outfit)) if (id) dress(id,'remove');
@@ -99,11 +104,11 @@ export default function Shop() {
               </Control>
             )}
           </View>
-          <View style={styles.categories}>
+          <View style={[styles.categories, armed && compact && styles.compactCategories]}>
             {slots.map(key => (
               <Control key={key} accessibilityRole="tab" accessibilityState={{ selected: slot === key }}
                 onPress={() => chooseSlot(key)} style={[styles.category, slot === key && styles.selectedCategory]}>
-                <Text style={[styles.label, { color: slot === key ? c.text : c.muted }]}>{t(key)}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.label, { color: slot === key ? c.text : c.muted }]}>{t(key)}</Text>
               </Control>
             ))}
           </View>
@@ -118,21 +123,24 @@ export default function Shop() {
               {items.map(item => {
                 const wearing = equipped === item.id;
                 const picked = shopping ? chosen?.id === item.id : wearing;
-                const mine = owned.includes(item.id);
+                const mine = ownsItem(owned, item.id);
+                const starter = item.id === defaultWeapon;
+                const status = wearing ? equippedLabel : t(starter ? 'starterWeapon' : 'ownedItem');
                 return (
-                  <Control key={item.id} style={[styles.card, width / fontScale < 320 && styles.wide, picked && styles.picked]}
-                    accessibilityLabel={shopping ? t('shopTryOn', {item:item[lang]}) : item[lang]}
-                    accessibilityHint={mine ? t(wearing ? 'wornItem' : 'ownedItem') : t('shopPrice', { n: item.cost })}
+                  <Control key={item.id} style={[styles.card, wideCards && styles.wide, armed && styles.weaponCard,
+                    starter && styles.starter, picked && styles.picked]}
+                    accessibilityLabel={shopping && !armed ? t('shopTryOn', {item:item[lang]}) : item[lang]}
+                    accessibilityHint={mine ? status : t('shopPrice', { n: item.cost })}
                     accessibilityState={{ selected: picked }} onPress={() => tryOn(item)}>
-                    <SvgXml xml={pictures.get(item.id)!} width="94%" height={compact ? 44 : 59} />
-                    <Text style={styles.label}>{item[lang]}</Text>
-                    {mine ? <Text style={styles.owned}>{wearing ? '✓ ' + t('wornItem') : t('ownedItem')}</Text>
+                    <SvgXml xml={pictures.get(item.id)!} width={starter ? 46 : '94%'} height={starter ? 36 : compact ? (armed ? 38 : 44) : 59} />
+                    <Text style={[styles.label, starter && styles.starterName]}>{item[lang]}</Text>
+                    {mine ? <Text style={styles.owned}>{wearing ? '✓ ' : ''}{status}</Text>
                       : <RewardCount value={item.cost} kind="stars" size={13} />}
                   </Control>
                 );
               })}
-              {shopping && (
-                <Control style={[styles.card, styles.clear, width / fontScale < 320 && styles.wide]}
+              {shopping && !armed && (
+                <Control style={[styles.card, styles.clear, wideCards && styles.wide]}
                   disabled={!equipped && !chosen} onPress={resetSlot}>
                   <Ionicons name="remove-circle-outline" color={c.muted} size={28} />
                   <Text style={styles.caption}>{t('takeOff')}</Text>
@@ -152,7 +160,8 @@ export default function Shop() {
                   <PrimaryButton label={t('shopTopUp')} onPress={apply} />
                 </View>
               ) : (
-                <PrimaryButton label={worn ? '✓ ' + t('wornItem') : has ? t('wearItem') : t('shopBuy') + '  ·  ' + chosen.cost + ' ★'}
+                <PrimaryButton label={worn ? '✓ ' + equippedLabel : has ? t(armed ? 'equipWeapon' : 'wearItem')
+                  : t(armed ? 'buyWeapon' : 'shopBuy') + '  ·  ' + chosen.cost + ' ★'}
                   disabled={worn} onPress={apply} />
               )}
         </View>
@@ -169,13 +178,18 @@ const useStyles = themed(c => StyleSheet.create({
   tabs: { paddingHorizontal: 16, paddingBottom: 5 },
   scroll: { paddingHorizontal: 16, flexGrow: 1 },
   stage: { alignItems: 'center', justifyContent: 'center', paddingTop: 10, paddingBottom: 2 },
+  compactStage: { paddingTop: 0, paddingBottom: 0 },
   clearAll: { position: 'absolute', bottom: 12, right: 5, width: 42, height: 42, borderRadius: 21, justifyContent: 'center', alignItems: 'center' },
   categories: { flexDirection: 'row', gap: 5, marginBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: c.borderStrong },
+  compactCategories: { marginBottom: 6 },
   category: { backgroundColor: 'transparent', flex: 1, borderRadius: 0, borderWidth: 0, borderBottomWidth: 2, borderColor: 'transparent', paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
   selectedCategory: { borderBottomColor: c.text },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   card: { width: '31.5%', alignItems: 'center', justifyContent: 'center', paddingVertical: 9, paddingHorizontal: 4, gap: 5, borderWidth: 1.5, borderColor: c.border },
   wide: { width: '48%' },
+  weaponCard: { paddingVertical: 6, gap: 3 },
+  starter: { width: '100%', flexDirection: 'row', paddingVertical: 4, paddingLeft: 7, paddingRight: 15, gap: 8 },
+  starterName: { flex: 1, textAlign: 'left' },
   picked: { borderColor: c.accent, backgroundColor: c.surface2 },
   label: { fontSize: 13, fontWeight: '700', color: c.text, textAlign: 'center' },
   owned: { fontSize: 12, lineHeight: 19, color: c.muted, fontWeight: '600', textAlign: 'center' },

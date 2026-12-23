@@ -43,11 +43,13 @@ supabase functions deploy leaderboard
 
 Both players opt into the leaderboard. Tap **Duel** on another player's row. The recipient has 45 seconds to accept in the Arena. Invitations are checked while that tab is visible, with no push notifications. The server chooses five questions, keeps the solutions private until the reveal and awards each point to the first correct answer. A device that reconnects can resume the current match. Leaving the leaderboard deletes that player's matches.
 
-Run `tests/duels.sql` in a test database after applying both migrations. The test uses a transaction and rolls it back. Run `node --experimental-strip-types --test tests/game.test.mjs` for the offline tests.
+Run `tests/duels.sql` in a test database after applying all migrations. The test uses a transaction and rolls it back. Run `node --experimental-strip-types --test tests/game.test.mjs` for the offline tests.
+
+In [two-player duels](docs/izyumchik-duel.png), each player sees the weapon their opponent chose when inviting or accepting. Apply the duel weapons migration before updating the `leaderboard` function. Clients that receive no opponent weapon display the free sugar sword.
 
 ## Izyumchik’s wardrobe and stars
 
-Open Profile and select **Dress up** for owned items or **Shop** to preview all 20 pieces. Tap the star balance to see the earning rules and currency packs. Each student starts with 50 stars and earns 2 per correct daily quiz answer and 15 per Arena win. Previewing never charges the player. Buying an item adds it to the wardrobe and equips it immediately.
+Open Profile and select **Dress up** for owned items or **Shop** to preview 20 clothing items and [seven Arena weapons](docs/izyumchik-armory.png). The starter sugar sword is always available. Six more weapons can be bought for stars, including directly from **Arena → Weapons**. Weapons are cosmetic. Tap the star balance to see the earning rules and currency packs. Each student starts with 50 stars and earns 2 per correct daily quiz answer and 15 per Arena win. Previewing never charges the player. Buying an item adds it to the wardrobe and equips it immediately.
 
 The product IDs below are separate from the Premium subscription. Create each as a consumable in [App Store Connect](https://developer.apple.com/help/app-store-connect/manage-in-app-purchases/create-consumable-or-non-consumable-in-app-purchases/) and as a one-time product in [Google Play](https://developer.android.com/google/play/billing/integrate). Choose the live prices in each store. The app displays the localized price supplied by the store.
 
@@ -104,11 +106,12 @@ supabase/functions/  edge functions
 - **[Streak and stars](docs/streaks.png).** The flame stays gray at zero. It starts orange and changes color on days 5, 10, 15, 20 and 25. The cycle repeats from day 30. Gold stars show the balance earned in quizzes and duels.
 - **[Izyumchik](docs/izyumchik.gif)** waves at 60% satiety or more, lowers his paws when hungry, and folds his ears after two full days without a feeding. Each correct daily answer adds 20% satiety, which resets daily. After five skipped days the streak burns. Answer at least four out of five questions on the hardcore test to bring him back.
 - **Demo shortcut.** In development, long-press the mascot on the home screen to cycle through moods. Repeat until "preview" disappears to return to the real state.
+- **[Mentor chat](docs/izyumchik-chat.png).** Messages scroll behind the mascot and close button, fading at the top and bottom of the conversation.
 - **[Home screen gestures](docs/izyumchik-grip.mp4).** Lift Izyumchik by either ear, hand or foot. Lower him to the bottom of the screen to lay him on his side. Hold the bottom menu, slide the glass bubble to another tab and release to switch. The white circle in the recording marks the touch point.
-- **[Toss and catch](docs/izyumchik-catch.mp4).** Tap the gamepad or drag Izyumchik on the home screen. Flick him upward and catch him anywhere, even over the bottom navigation. Each catch adds one point. A side wall or the floor ends the run. Grab him again to retry or tap × to return to the clearing. The best score stays on the device.
-- **[Journey map](docs/izyumchik-glass.png).** Apple Valley, Amber Bay and Sky City start at levels 1, 50 and 100. Each scene starts empty and reveals ten details as you earn XP. The full pictures appear at levels 49, 99 and 150. Tap the route below the streak to see how much XP you need for the next detail.
+- **[Toss and catch](docs/izyumchik-flips.mp4).** Tap the gamepad or drag Izyumchik on the home screen. Flick him upward and catch him anywhere, even over the bottom navigation. Each catch adds one point. Flick off centre to spin him in either direction. Each full flip adds a bonus on catch, starting at 1 point and increasing by 0.2 per flip across the run. A side wall or the floor ends the run and discards any unclaimed bonus. Grab him again to retry or tap × to return to the clearing. The best score stays on the device.
+- **[Journey map](docs/izyumchik-glass.png).** Apple Valley, Amber Bay and Sky City start at levels 1, 50 and 100. Each scene starts empty and reveals ten details as you earn XP. The full pictures appear at levels 49, 99 and 150. Tap the location at the top left to see how much XP you need for the next detail.
 - **Smart Matcher.** Grant probability is a logistic curve around each program's cutoff (σ ≈ 5 points). The rural quota uses the rural cutoff, and the social quota takes 4 points off the cutoff. The final plan is 1 Reach, 2 Target and 1 Safety, most ambitious first. You can copy or share it.
-- **Arena.** Five questions in 60 seconds. The first correct answer lands a punch and earns one point. Each fighter gets one attempt per question. Two misses score nothing. The robot has 68% accuracy and takes longer to read longer questions. Winning gives +50 XP and +15 coins.
+- **Arena.** Five questions in 60 seconds. The first correct answer lands a strike and earns one point. Each fighter gets one attempt per question. Two misses score nothing. The robot has 68% accuracy and takes longer to read longer questions. Winning gives +50 XP and +15 coins.
 - **Questions.** Hand-written RU/KZ questions plus generators that create new numeric versions of math, physics and informatics tasks.
 
 ## Before production

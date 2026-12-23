@@ -1,25 +1,49 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { collection, slots, changeOutfit, starDelivery, starPacks } from '../src/lib/wardrobe.ts';
+import { collection, slots, changeOutfit, starDelivery, starPacks, defaultWeapon, ownsItem, weaponFor } from '../src/lib/wardrobe.ts';
 import { dressLayers, pieces, thumbnail } from '../src/components/izyumchik/wardrobeArt.ts';
 import { Resvg } from '@resvg/resvg-js';
 
 const empty = { coins: 50, owned: [], outfit: {} };
 const order = { store: 'apple', productId: starPacks[0].id, transactionId: 'test-1', quantity: 1, purchaseState: 'purchased' };
 
-test('there are five unique illustrations in each slot and all previews render', () => {
-  assert.equal(new Set(collection.map(item => item.id)).size, 20);
+test('each item has a distinct illustration, name and price and all previews render', () => {
+  assert.equal(new Set(collection.map(item => item.id)).size, 27);
   for (const slot of slots) {
     const items = collection.filter(item => item.slot === slot);
-    assert.equal(items.length, 5);
-    assert.equal(new Set(items.map(item => thumbnail(item.id))).size, 5);
+    assert.equal(items.length, slot === 'weapons' ? 7 : 5);
+    assert.equal(new Set(items.map(item => thumbnail(item.id))).size, items.length);
     for (const item of items) {
-      assert.ok(item.ru && item.kk && item.en && item.cost > 0);
+      assert.ok(item.ru && item.kk && item.en);
+      assert.ok(item.id === defaultWeapon ? item.cost === 0 : item.cost > 0);
       assert.deepEqual(dressLayers({ [slot]: item.id }), pieces[item.id]);
       const xml = thumbnail(item.id).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
       assert.ok(new Resvg(xml, { font: { loadSystemFonts: false } }).render().pixels.some(x => x > 0));
     }
+  }
+});
+
+test('a free sword is always available and each weapon purchase survives reload alongside clothes', () => {
+  assert.equal(weaponFor(empty.outfit.weapons), 'sugar');
+  assert.equal(weaponFor('invalid'), 'sugar');
+  assert.equal(weaponFor('hoodie'), 'sugar');
+  assert.ok(ownsItem(empty.owned, defaultWeapon));
+  assert.equal(changeOutfit(empty, defaultWeapon, 'buy'), null);
+  const start = changeOutfit(empty, 'hoodie', 'buy');
+  for (const item of collection.filter(i => i.slot === 'weapons' && i.cost)) {
+    assert.equal(changeOutfit(start, item.id, 'buy'), null);
+    assert.equal(changeOutfit(start, item.id, 'wear'), null);
+    const bought = changeOutfit({ ...start, coins: item.cost }, item.id, 'buy');
+    assert.equal(bought.coins, 0);
+    assert.equal(changeOutfit({ ...bought, coins: item.cost }, item.id, 'buy'), null);
+    assert.equal(weaponFor(bought.outfit.weapons), item.id);
+    assert.equal(dressLayers(bought.outfit).wave, pieces.hoodie.wave);
+    assert.equal(dressLayers(bought.outfit).weapon, pieces[item.id].weapon);
+    const reset = changeOutfit(JSON.parse(JSON.stringify(bought)), defaultWeapon, 'wear');
+    assert.deepEqual(reset.outfit, { tops: 'hoodie' });
+    assert.deepEqual(changeOutfit(reset, item.id, 'wear'), bought);
+    assert.deepEqual(changeOutfit(bought, item.id, 'remove'), reset);
   }
 });
 

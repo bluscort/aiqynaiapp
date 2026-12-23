@@ -26,12 +26,14 @@ const AT_END_SLOP = 80;
  */
 export function ChatThread({
   messages,
+  topInset,
   bottomInset,
   drafting,
   keyboardOffset,
   onSuggestion,
 }: {
   messages: ChatMessage[];
+  topInset: number;
   bottomInset: number;
   drafting: boolean;
   /** Same offset the composer uses: keyboard height minus what sits below the list. */
@@ -70,7 +72,7 @@ export function ChatThread({
       offset={keyboardOffset}
       keyboardLiftBehavior={messages.length ? 'whenAtEnd' : 'never'}
       style={styles.flex}
-      contentContainerStyle={[styles.content, { paddingBottom: bottomInset + 14 }]}
+      contentContainerStyle={[styles.content, { paddingTop: topInset, paddingBottom: bottomInset + 14 }]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="interactive"
       onContentSizeChange={followContent}

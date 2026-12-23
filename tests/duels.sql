@@ -24,14 +24,18 @@ begin
   insert into leaderboard_reports values (aid,c,now());
   assert leaderboard_duel(a,'invite',cid,p_questions=>questions)->>'error' = 'unavailable';
 
-  m := leaderboard_duel(a,'invite',bid,p_questions=>questions)->'match';
+  m := leaderboard_duel(a,'invite',bid,p_questions=>questions,p_weapon=>'rapier')->'match';
   game := (m->>'id')::uuid;
   assert m->>'state' = 'pending' and (m->>'outgoing')::boolean;
+  assert m->>'opponentWeapon' = 'sugar';
+  assert leaderboard_duel(b,'sync')->'match'->>'opponentWeapon' = 'rapier';
   assert leaderboard_duel(b,'sync')->'match'->>'opponent' = 'A';
   assert leaderboard_duel(b,'invite',aid,p_questions=>questions)->>'error' = 'busy';
   assert leaderboard_duel(c,'accept',p_id=>game)->'match' = 'null'::jsonb;
   assert leaderboard_duel(a,'accept',p_id=>game)->'match'->>'state' = 'pending';
-  assert leaderboard_duel(b,'accept',p_id=>game)->'match'->>'state' = 'playing';
+  assert leaderboard_duel(b,'accept',p_id=>game,p_weapon=>'axe')->'match'->>'state' = 'playing';
+  assert leaderboard_duel(b,'accept',p_id=>game,p_weapon=>'mallet')->'match'->>'opponentWeapon' = 'rapier';
+  assert leaderboard_duel(a,'sync')->'match'->>'opponentWeapon' = 'axe';
   m := leaderboard_duel(a,'answer',null,game,0,2)->'match';
   assert m->'question' = 'null'::jsonb and m->'selected' = 'null'::jsonb;
   update leaderboard_duels set deadline = deadline - 4000 where id = game;

@@ -19,10 +19,10 @@ import { useT } from '@/i18n';
 import type { Mood } from '@/lib/mascot';
 import { pivots, type PlushPose } from '@/lib/plush';
 import { useUserStore } from '@/store/userStore';
-import type { Outfit } from '@/lib/wardrobe';
+import { weaponFor, type Outfit } from '@/lib/wardrobe';
 import { dressLayers } from './wardrobeArt';
 import * as art from './artwork';
-import { boxer, robot } from './boxing';
+import { robot } from './robot';
 import { motion, poseAt } from './motion';
 
 interface Props {
@@ -34,7 +34,7 @@ interface Props {
   joints?: SharedValue<PlushPose>;
   idlePose?: SharedValue<PlushPose & { lift: number }>;
   fighter?: 'user' | 'bot';
-  /** Positive on the punch, negative on the recoil. */
+  /** Positive on the strike, negative on the recoil. */
   strike?: SharedValue<number>;
   /** Progress of the home screen's transition into the compact chat header. */
   chatProgress?: SharedValue<number>;
@@ -62,8 +62,9 @@ export const Izyumchik = memo(function Izyumchik({
   onLongPress,
 }: Props) {
   const equipped = useUserStore(s => s.outfit);
-  const clothes = dressLayers(fighter === 'bot' ? {} : outfit ?? equipped);
-  const layers = fighter === 'bot' ? robot : fighter ? boxer : art;
+  const gear = fighter === 'bot' ? {} : outfit ?? equipped;
+  const clothes = dressLayers(fighter ? { ...gear, weapons: weaponFor(gear.weapons) } : gear);
+  const layers = fighter === 'bot' ? robot : art;
   const t = useT();
   const expression = thinking ? 'thinking' : mood;
   const duration = motion[expression].duration;
@@ -105,7 +106,7 @@ export const Izyumchik = memo(function Izyumchik({
         tilt: base.tilt + 15 * hit,
         tall: base.tall - 28 * hit,
         floppy: base.floppy + 16 * hit,
-        arm: -7 + 6 * bob + 28 * hit,
+        arm: -3 + 4 * bob + 22 * hit,
         paw: 35 + 5 * bob - 29 * hit,
         left: bob * 4 + 19 * hit,
         right: -bob * 3 - 9 * hit,
@@ -138,9 +139,11 @@ export const Izyumchik = memo(function Izyumchik({
   const paw = useAnimatedStyle(() => ({
     transform: [{ rotate: `${pose.value.paw}deg` }],
   }));
-  const wave = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${pose.value.arm}deg` }, { scaleX: 1 + 0.45 * Math.max(0, strike?.value ?? 0) }],
-  }));
+  const wave = useAnimatedStyle(() => ({ transform: [{ rotate: `${pose.value.arm}deg` }] }));
+  const weapon = useAnimatedStyle(() => {
+    const hit = strike?.value ?? 0;
+    return { transform: [{ rotate: `${24 + (hit > 0 ? 26 : -24) * hit}deg` }] };
+  });
   const head = useAnimatedStyle(() => ({
     transform: [
       { translateX: pose.value.headX * unit },
@@ -190,6 +193,11 @@ export const Izyumchik = memo(function Izyumchik({
             <Drawing paths={layers.paw + (clothes.paw ?? '')} />
           </Animated.View>
           <Animated.View style={[styles.wave, wave]}>
+            {fighter && clothes.weapon && (
+              <Animated.View style={[styles.weapon, weapon]}>
+                <Drawing paths={`<g transform="translate(310 214)">${clothes.weapon}</g>`} />
+              </Animated.View>
+            )}
             <Drawing paths={layers.wave + (clothes.wave ?? '')} />
           </Animated.View>
           <Drawing paths={layers.body + (clothes.body ?? '')} />
@@ -227,6 +235,7 @@ const styles = StyleSheet.create({
   right: joint(pivots.right),
   paw: joint(pivots.paw),
   wave: joint(pivots.arm),
+  weapon: joint([110, 14]),
   head: joint(pivots.head),
   floppy: joint(pivots.floppy),
   tall: joint(pivots.tall),

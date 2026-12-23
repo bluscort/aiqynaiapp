@@ -8,7 +8,7 @@ import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { journeyFromXp } from '@/lib/progression';
 import { HUD } from '@/components/HUD';
-import { BottomShade, PagerIndicator, useTabInset } from '@/components/PagerIndicator';
+import { EdgeShade, PagerIndicator, useTabInset } from '@/components/PagerIndicator';
 import { useT } from '@/i18n';
 import { ArenaScreen } from '@/screens/ArenaScreen';
 import { HomeScreen } from '@/screens/HomeScreen';
@@ -85,7 +85,7 @@ export default function Main() {
         </View>
         <View key="matcher" style={styles.flex}>
           <MatcherScreen bottomInset={tabInset} />
-          <BottomShade depth={tabInset} />
+          <EdgeShade depth={tabInset} />
         </View>
         <View key="arena" style={[styles.flex, { paddingBottom: battleActive ? insets.bottom : 0 }]}>
           <ArenaScreen
@@ -93,7 +93,7 @@ export default function Main() {
             onBattleChange={onBattleChange}
             initialSegment={SCREENSHOT_MODE && params.seg === 'league' ? 'league' : undefined}
           />
-          {!battleActive && <BottomShade depth={tabInset} />}
+          {!battleActive && <EdgeShade depth={tabInset} />}
         </View>
       </PagerView>
       {!chatOpen && !battleActive && (

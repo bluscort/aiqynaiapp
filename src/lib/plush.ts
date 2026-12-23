@@ -60,6 +60,7 @@ function outline(p: Plush, part: Part) {
 const rad = Math.PI / 180;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 type Part = keyof typeof contours;
+const isFoot = (part: Part) => part === 'left' || part === 'right';
 // Stitched pivots and the initial angle of each SVG layer, relative to the drawing centre.
 export const pivots: Record<Part, [number, number, number]> = {
   body: [0, 0, 0], head: [0, -20, 0], tall: [16, -94, 9], floppy: [-52, -88, 0],
@@ -128,12 +129,25 @@ export function gripAt(p: Plush, x: number, y: number, size: number) {
 }
 export type Grip = ReturnType<typeof gripAt>;
 
+export function throwSpin(p: Plush, pin: Grip, size: number) {
+  const arm = pinOffset(p, pin, size);
+  // An upward flick at either side should spin the toy without needing
+  // enough sideways velocity to immediately hit the wall.
+  const torque = (arm.x * p.vy - arm.y * p.vx) / (size * (p.vy < -250 ? 14 : 48));
+  return clamp(p.omega + torque + p.vx / 280, p.vy < -250 ? 18 : 14);
+}
+
 export function hang(p: Plush, grip: Grip, dt: number, width: number, height: number, size: number) {
   p.grounded = 0;
   const swing = wrap(grip.tilt - p.spin) + clamp(p.vx / 2300, 0.65);
   const load = Math.abs(grip.contact);
-  const torque = (1 - load) * swing * 76 + (load ? grip.contact * tippingTorque(p) : 0);
-  p.omega += (torque - 13 * p.omega) * dt;
+  // A foot starts almost directly below the centre of mass. Gravity has
+  // very little leverage there, then accelerates the torso through the arc.
+  const foot = isFoot(grip.part);
+  const pull = foot ? 4 * swing + 22 * Math.sin(swing) : 76 * swing;
+  const torque = (1 - load) * pull + (load ? grip.contact * tippingTorque(p) : 0);
+  const damping = foot ? 7.5 + 5.5 * load : 13;
+  p.omega += (torque - damping * p.omega) * dt;
   p.spin += p.omega * dt;
   flex(p, dt, true, grip);
   const offset = pinOffset(p, grip, size);
@@ -211,8 +225,9 @@ export function flex(p: Plush, dt: number, held = false, grip?: Grip) {
     const { part, u, v, tilt } = grip;
     // Extend only the part being held. Other joints still respond to gravity.
     const axis = Math.atan2(v, u) + pivots[part][2] * rad;
+    const trail = isFoot(part) ? 0.1 : 0.32;
     target[part] = part === 'head' ? 0 :
-      (wrap(-Math.PI / 2 - tilt - axis) + 0.32 * wrap(tilt - p.spin)) / rad;
+      (wrap(-Math.PI / 2 - tilt - axis) + trail * wrap(tilt - p.spin)) / rad;
   }
   const contact = grip?.contact ?? p.grounded;
   if (contact) {
@@ -299,7 +314,7 @@ export function advance(p: Plush, dt: number, width: number, height: number, siz
   if (floor || ceiling) {
     p.vy = -vy * (floor ? 0.26 : 0.61);
     p.vx *= floor ? 0.76 : 0.91;
-    p.omega = clamp(p.vx / (size * 0.53) + 0.4 * p.omega, 12);
+    p.omega = clamp(p.vx / (size * 0.53) + (floor ? 0.4 : 0.7) * p.omega, 12);
   }
   const speed = Math.max(speedX, speedY);
   if (speed > 115) jolt(p, p.vx - vx, p.vy - vy, true);

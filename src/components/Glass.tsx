@@ -1,13 +1,11 @@
-import { Ionicons } from '@expo/vector-icons';
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from 'expo-glass-effect';
-import { memo, type ComponentProps } from 'react';
+import { memo } from 'react';
 import {
   Platform,
   Pressable,
   StyleSheet,
   View,
   type PressableProps,
-  type StyleProp,
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
@@ -89,33 +87,6 @@ export function GlassPressable({ children, style, tone, ...props }: PressablePro
   );
 }
 
-export function GlassIconButton({
-  icon,
-  onPress,
-  label,
-  size = 36,
-  style,
-}: {
-  icon: ComponentProps<typeof Ionicons>['name'];
-  onPress: () => void;
-  label: string;
-  size?: number;
-  style?: StyleProp<ViewStyle>;
-}) {
-  const c = useColors();
-  return (
-    <GlassPressable
-      onPress={onPress}
-      hitSlop={8}
-      style={[styles.icon, { width: size, height: size, borderRadius: size / 2 }, style]}
-      accessibilityLabel={label}
-    >
-      <Ionicons name={icon} size={Math.round(size * 0.56)} color={c.text} />
-    </GlassPressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  icon: { alignItems: 'center', justifyContent: 'center' },
   pressed: { transform: [{ scale: 0.974 }], opacity: 0.84 },
 });

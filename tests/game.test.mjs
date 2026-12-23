@@ -1,9 +1,9 @@
 // Run with node --experimental-strip-types --test tests/game.test.mjs
-import { newGame, grab, toss, trackToss, throwVelocity } from '../src/lib/catchGame.ts';
+import { newGame, grab, toss, trackToss, throwVelocity, flipMultiplier } from '../src/lib/catchGame.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { BATTLE_MS, startDuel, stepDuel } from '../src/lib/duel.ts';
-import { newPlush, jolt, advance, flex, confine, gripAt, hang, pinOffset } from '../src/lib/plush.ts';
+import { newPlush, jolt, advance, flex, confine, gripAt, hang, pinOffset, throwSpin } from '../src/lib/plush.ts';
 import { journeyFromXp, levelFromXp, STAGE_COUNT } from '../src/lib/progression.ts';
 import { starColor, streakColor } from '../src/lib/rewardColors.ts';
 import { STATIC_QUESTIONS } from '../src/data/questions.ts';
@@ -144,6 +144,76 @@ test('one catch per upward toss, no points for taps, drops or rebounds', () => {
     assert.equal(hit.miss, wall ? 'wall' : 'floor');
     assert.equal(hit.score, 4);
     assert.equal(grab(hit).score, 0);
+  }
+});
+
+test('each full flip adds a bonus on catch, including a change of direction and flips across throws', () => {
+  const turn = 2 * Math.PI;
+  let game = toss(grab(newGame), 80, -800);
+  const rotate = delta => game = trackToss(game, 20, false, false, delta * turn);
+  for (const delta of [0.75, -0.75, 0.75, -0.75]) rotate(delta);
+  assert.equal(game.flips, 0);
+  rotate(-0.25);
+  assert.equal(game.direction, -1);
+  assert.equal(flipMultiplier(game.flips), 1);
+  rotate(1.5);
+  assert.equal(game.direction, 1);
+  assert.equal(flipMultiplier(game.flips), 1.2);
+  assert.equal(game.score, 0);
+  game = grab(game);
+  assert.equal(game.score, 3.2);
+  game = toss(game, 80, -800);
+  rotate(0.5);
+  assert.equal(game.flips, 2, 'partial turns never carry over');
+  rotate(0.5);
+  assert.equal(flipMultiplier(game.flips), 1.4);
+  rotate(-3);
+  assert.equal(flipMultiplier(game.flips), 2);
+  assert.equal(grab(game).score, 11);
+  for (const wall of [true, false]) {
+    const miss = trackToss(game, 20, wall, !wall, turn);
+    assert.equal(miss.score, 3.2);
+    assert.equal(miss.flips, 0);
+    assert.equal(grab(miss).score, 0);
+  }
+  for (const vy of [0, 10, -600]) {
+    const tooLow = trackToss(toss(grab(newGame), 80, vy), 55, false, false, turn);
+    assert.equal(tooLow.flips, 0);
+    assert.equal(grab(tooLow).score, 0);
+  }
+});
+
+test('upward flicks off centre can complete a turn on either side before landing', () => {
+  for (const side of [1, -1]) {
+    const p = newPlush();
+    const pin = gripAt(p, side * 40, -12, 190);
+    p.vy = -800;
+    p.omega = throwSpin(p, pin, 190);
+    let game = toss(grab(newGame), p.y, p.vy);
+    for (let i = 0; i < 84; i++) {
+      const angle = p.spin;
+      const hit = advance(p, 1 / 120, 393, 852, 190);
+      game = trackToss(game, p.y, hit.wall, hit.floor, p.spin - angle);
+    }
+    assert.equal(game.direction, -side);
+    assert.equal(grab(game).score, 2);
+  }
+});
+
+test('either foot stays pinned as a standing toy slowly tips, swings and settles', () => {
+  for (const side of [-1, 1]) {
+    const p = newPlush();
+    const pin = gripAt(p, 21 * side, 74, 190);
+    for (let i = 1; i <= 210; i++) {
+      const y = p.y;
+      hang(p, pin, 1 / 120, 393, 852, 190);
+      assert.ok(Math.abs(p.y - y) < 3);
+      const offset = pinOffset(p, pin, 190);
+      assert.ok(Math.hypot(p.x + offset.x - pin.x, p.y + offset.y - pin.y) < 1e-5);
+      if (i === 24) assert.ok(p.y > 0 && p.y < 15);
+      if (i === 72) assert.ok(p.y > 60 && p.y < 110);
+    }
+    assert.ok(p.y > 145 && Math.cos(p.spin) < -0.9 && Math.abs(p.omega) < 0.15);
   }
 });
 
@@ -291,4 +361,16 @@ test('duel commands validate the round and choice and ignore forged scores or pl
   for (const patch of [{ id: '-'.repeat(36) }, { turn: 5 }, { turn: -1 }, { choice: 4 }, { choice: 1.2 }, { command: 'win' }]) {
     assert.equal(duelParams('host', { ...cmd, ...patch }), null);
   }
+});
+
+test('duels share only catalog weapon ids on invite and accept', () => {
+  const id = '20d10a44-a181-4034-8ebf-68e3ce8025fe';
+  const invite = { command: 'invite', target: '123456789a' };
+  const accept = { command: 'accept', id };
+  assert.equal(duelParams('host', { ...invite, weapon: 'saber' }).p_weapon, 'saber');
+  assert.equal(duelParams('guest', { ...accept, weapon: 'axe' }).p_weapon, 'axe');
+  for (const weapon of [undefined, 'beanie', 'unknown', {}, null]) {
+    assert.equal(duelParams('guest', { ...accept, weapon }).p_weapon, 'sugar');
+  }
+  assert.equal(duelParams('host', { command: 'sync', weapon: 'saber' }).p_weapon, undefined);
 });

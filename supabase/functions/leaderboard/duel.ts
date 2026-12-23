@@ -1,4 +1,5 @@
 import { STATIC_QUESTIONS } from '../../../src/data/questions.ts';
+import { weaponFor } from '../../../src/lib/wardrobe.ts';
 
 function shuffled<T>(items: T[]) {
   for (let i = items.length - 1; i > 0; i--) {
@@ -26,7 +27,7 @@ export function duelParams(hash: string, body: Record<string, unknown>) {
   if (command === 'sync') return base;
   if (command === 'invite') {
     if (typeof target !== 'string' || !/^[a-f0-9]{10}$/.test(target)) return null;
-    return { ...base, p_target: target, p_questions: makeQuestions() };
+    return { ...base, p_target: target, p_questions: makeQuestions(), p_weapon: weaponFor(body.weapon) };
   }
   if (typeof id !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id)) return null;
   if (command === 'answer') {
@@ -34,7 +35,8 @@ export function duelParams(hash: string, body: Record<string, unknown>) {
         typeof choice !== 'number' || !Number.isInteger(choice) || choice < 0 || choice >= 4) return null;
     return { ...base, p_id: id, p_turn: turn, p_choice: choice };
   }
-  if (command === 'accept' || command === 'decline' || command === 'cancel' || command === 'dismiss') {
+  if (command === 'accept') return { ...base, p_id: id, p_weapon: weaponFor(body.weapon) };
+  if (command === 'decline' || command === 'cancel' || command === 'dismiss') {
     return { ...base, p_id: id };
   }
   return null;

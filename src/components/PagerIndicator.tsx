@@ -18,19 +18,23 @@ export function useTabInset() {
   return Math.max(10, useSafeAreaInsets().bottom - 5) + tabHeight + gap;
 }
 
-/** Feather the content behind the controls, leaving the top of the glass transparent. */
-export const BottomShade = memo(function BottomShade({ depth, composer = false }: { depth: number; composer?: boolean }) {
+/** Feather scrollable content behind the chat header, composer and tabs. */
+export const EdgeShade = memo(function EdgeShade({ depth, edge = 'tabs' }: {
+  depth: number; edge?: 'tabs' | 'composer' | 'header';
+}) {
   const { bg } = useColors();
-  const height = depth + (composer ? 34 : 21);
+  const top = edge === 'header';
+  const chat = edge !== 'tabs';
+  const height = depth + (chat ? 34 : 21);
   return (
-    <View pointerEvents="none" style={[styles.shade, { height }]}>
+    <View pointerEvents="none" style={[styles.shade, { height }, top ? { top: 0 } : { bottom: 0 }]}>
       <Svg width="100%" height={height}>
         <Defs>
-          <LinearGradient id="fade" x1="0%" y1="0%" x2="0%" y2="100%">
+          <LinearGradient id="fade" x1="0%" y1={top ? '100%' : '0%'} x2="0%" y2={top ? '0%' : '100%'}>
             <Stop offset="0" stopColor={bg} stopOpacity={0} />
             <Stop offset="16%" stopColor={bg} stopOpacity={0.34} />
-            <Stop offset={composer ? '42%' : '34%'} stopColor={bg} stopOpacity={0.86} />
-            <Stop offset={composer ? '71%' : '52%'} stopColor={bg} />
+            <Stop offset={chat ? '42%' : '34%'} stopColor={bg} stopOpacity={0.86} />
+            <Stop offset={chat ? '71%' : '52%'} stopColor={bg} />
             <Stop offset="100%" stopColor={bg} />
           </LinearGradient>
         </Defs>
@@ -172,7 +176,7 @@ export function PagerIndicator({
 }
 
 const styles = StyleSheet.create({
-  shade: { position: 'absolute', bottom: 0, left: 0, right: 0 },
+  shade: { position: 'absolute', left: 0, right: 0 },
   wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   bar: { flexDirection: 'row' },
   tab: { alignItems: 'center', justifyContent: 'center', width: tabWidth, height: tabHeight },

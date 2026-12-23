@@ -193,9 +193,78 @@ function shoes(shoe: string) {
   return { leftFoot: shoe, rightFoot: group('translate(400 -5) scale(-1 1)',shoe) };
 }
 
+// The origin of each sweet is the centre of the front paw. Draw the handle
+// behind the paw so the same grip works with every sleeve and on the robot.
+const shine = '#FFFEF5';
+const sparkle = (x: number, y: number) => group(`translate(${x} ${y})`,
+  fill('M0 -10 Q1 -1 8 0 Q1 1 0 10 Q-1 1 -8 0 Q-1 -1 0 -10Z', shine));
+function handle(color: string, length = 30) {
+  return cut(`M-7 29 V-${length} H7 V29Z`, cream)
+    + line('M-4 21 L4 15 M-4 9 L4 3 M-4 -3 L4 -9 M-4 -15 L4 -21', color, 5)
+    + dot(0,30,10,color,4) + dot(-3,27,3,shine);
+}
+const stick = (color: string) => handle(color, 106)
+  + line('M-4 -32 L4 -38 M-4 -45 L4 -51 M-4 -58 L4 -64 M-4 -71 L4 -77 M-4 -84 L4 -90',color,5);
+
+// A small, faceted cocktail pick with a loop running from guard to pommel.
+const sugar = handle('#F58255')
+  + cut('M-11 -26 L-8 -123 L0 -153 L8 -123 L11 -26Z','#FFD787',4.5)
+  + fill('M0 -143 L6 -122 L9 -32 H0Z','#FA9352')
+  + line('M-4 -111 L-6 -64',shine,3.5) + sparkle(1,-106) + dot(4,-54,2,shine)
+  + line('M25 -27 Q43 24 7 30',ink,11) + line('M25 -27 Q43 24 7 30','#FFAC5C',4)
+  + cut('M-28 -34 H28 Q36 -34 34 -26 Q33 -20 25 -21 H-26 Q-34 -20 -35 -27 Q-35 -34 -28 -34Z',gold)
+  + dot(0,-28,10,'#F47859',3.5) + dot(-3,-31,3,shine);
+
+const rapier = handle('#32AC9D')
+  + cut('M-6 -38 L-3 -143 L0 -161 L4 -143 L6 -38Z','#A0F4DE',4)
+  + line('M-1 -125 L-2 -66',shine,2.8)
+  + line('M-34 -26 Q-51 -43 -29 -37 Q15 -14 34 -30 Q51 -41 43 -10 Q36 24 5 29',ink,10)
+  + line('M-34 -26 Q-51 -43 -29 -37 Q15 -14 34 -30 Q51 -41 43 -10 Q36 24 5 29',gold,4)
+  + cut('M-30 -26 Q-18 -55 0 -51 Q20 -54 31 -26 Q0 -14 -30 -26Z','#71DDC3')
+  + fill('M-20 -26 Q7 -25 12 -46 Q21 -41 28 -27 Q4 -19 -20 -26Z','#35A69C')
+  + line('M-17 -34 Q-12 -43 -4 -43',shine,4) + dot(0,-22,7,gold,3);
+
+const axe = stick('#EE666A')
+  + cut('M-9 -110 V-141 Q1 -150 10 -141 V-105Z',gold)
+  + cut('M-35 -132 Q-18 -125 0 -127 Q23 -127 41 -145 Q29 -98 53 -71 Q18 -65 1 -96 L-34 -93 Q-24 -112 -35 -132Z','#F46A71',4.5)
+  + fill('M39 -132 Q33 -96 49 -74 Q16 -74 9 -98 Q27 -94 39 -132Z','#B83558')
+  + cut('M39 -144 Q30 -98 53 -71 L39 -72 Q18 -101 39 -144Z','#FFB098',3)
+  + line('M-19 -117 Q-2 -110 19 -121','#FFDCD3',5)
+  + dot(0,-111,12,gold,4) + dot(0,-111,5,'#DF445A') + sparkle(23,-103);
+
+const mallet = stick('#DF7DAC')
+  + cut('M-36 -143 Q0 -150 36 -143 V-84 Q0 -78 -36 -84Z','#FFAFCA',4.5)
+  + fill('M-33 -103 Q-1 -89 33 -101 V-86 Q0 -80 -33 -86Z','#E377A3')
+  + [-1,1].map(side => group(`scale(${side} 1)`,
+    cut('M27 -143 Q36 -155 49 -145 Q58 -135 53 -91 Q51 -75 35 -79 Q23 -80 26 -98Z','#FFF2E5')
+    + line('M34 -88 Q46 -84 46 -103','#EDC5BC',5))).join('')
+  + line('M-16 -134 L10 -135',shine,5) + star(0,-111,15,gold);
+
+const saber = handle('#8DBD62')
+  + cut('M-15 -28 Q-4 -72 -8 -109 Q-13 -140 -33 -153 Q35 -146 16 -28Z','#FFDA61',4.5)
+  + fill('M-18 -145 Q22 -129 15 -45 L5 -40 Q17 -117 -18 -145Z','#F5A337')
+  + line('M-7 -129 Q4 -113 0 -83',shine,5) + sparkle(5,-73)
+  + cut('M-31 -38 Q-8 -26 17 -36 Q43 -48 40 -8 Q39 21 6 34 L2 24 Q40 7 24 -21 Q-18 -11 -33 -27Z','#A0D279')
+  + dot(-1,-28,11,'#FFF39B',3) + line('M-1 -36 V-20 M-9 -28 H7','#F2B336',2.5);
+
+const trident = stick('#9483DB')
+  + cut('M-7 -117 L-15 -116 L0 -158 L15 -116 L7 -117 L7 -85 Q31 -90 30 -111 L20 -109 L35 -144 L48 -108 L41 -110 Q42 -75 8 -69 L0 -58 L-8 -69 Q-42 -75 -41 -110 L-48 -108 L-35 -144 L-20 -109 L-30 -111 Q-31 -90 -7 -85Z','#AAA1FD',4)
+  + fill('M0 -148 L10 -120 H0Z M35 -135 L42 -113 L35 -116Z M-35 -135 L-25 -113 L-35 -116Z','#6758AE')
+  + line('M-2 -113 V-90 M-36 -103 Q-34 -89 -22 -83',shine,3)
+  + dot(0,-78,13,gold,3) + dot(0,-78,7,'#6551AF') + dot(-2,-81,3,shine);
+
+const lollipop = stick('#ED7092')
+  + cut('M0 -62 Q-40 -83 -31 -49 Q-29 -39 -1 -56 Q29 -39 31 -49 Q40 -83 0 -62Z','#7CDBD1')
+  + dot(0,-59,8,gold,3)
+  + dot(0,-108,47,'#FF8092',5)
+  + line('M1 -105 C-14 -111 4 -131 15 -114 C34 -84 -22 -74 -29 -103 C-39 -149 32 -161 41 -111','#FFF1CA',11)
+  + line('M-33 -128 Q-21 -147 0 -147',shine,5)
+  + sparkle(26,-91) + dot(14,-81,3,shine);
+
 interface Parts {
   body?: string; paw?: string; wave?: string;
   hat?: string; glasses?: string; leftFoot?: string; rightFoot?: string;
+  weapon?: string;
 }
 
 export const pieces: Record<ItemId, Parts> = {
@@ -203,6 +272,8 @@ export const pieces: Record<ItemId, Parts> = {
   beanie: { hat: beanie }, cap: { hat: cap }, bucket: { hat: bucket }, beret: { hat: beret }, crown: { hat: crown },
   court: shoes(court), dash: shoes(dash), summit: shoes(summit), orbit: shoes(orbit), comet: shoes(comet),
   round: { glasses: round }, sun: { glasses: sun }, hearts: { glasses: hearts }, pilot: { glasses: pilot }, visor: { glasses: visor },
+  sugar: { weapon: sugar }, rapier: { weapon: rapier }, axe: { weapon: axe }, mallet: { weapon: mallet },
+  saber: { weapon: saber }, trident: { weapon: trident }, lollipop: { weapon: lollipop },
 };
 
 export function dressLayers(outfit: Outfit): Parts {
@@ -211,12 +282,14 @@ export function dressLayers(outfit: Outfit): Parts {
     ...(outfit.shoes && pieces[outfit.shoes]),
     ...(outfit.hats && pieces[outfit.hats]),
     ...(outfit.glasses && pieces[outfit.glasses]),
+    ...(outfit.weapons && pieces[outfit.weapons]),
   };
 }
 
 export function thumbnail(id: ItemId) {
   const p = pieces[id];
-  const [box, drawing] = p.hat ? ['85 23 220 117', p.hat]
+  const [box, drawing] = p.weapon ? ['-114 -155 228 195', group('rotate(42 0 -58)', p.weapon)]
+    : p.hat ? ['85 23 220 117', p.hat]
     : p.glasses ? ['99 91 197 114', p.glasses]
     : p.leftFoot ? ['103 307 108 76', group('rotate(-8 159 346)', p.leftFoot)]
     : ['83 189 235 153', p.paw! + group('rotate(36 240 245)',p.wave!) + p.body!];

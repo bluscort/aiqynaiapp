@@ -1,5 +1,4 @@
 import { Control } from '../Control';
-import { GlassPressable } from '../Glass';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -25,7 +24,7 @@ export function JourneyMap({ journey }: { journey: Journey }) {
         : t('journeyComplete');
   return (
     <>
-      <GlassPressable
+      <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${t('journeyTitle')}. ${title}. ${journey.index + 1} / ${locations.length}. ${remaining}`}
         hitSlop={5}
@@ -37,7 +36,7 @@ export function JourneyMap({ journey }: { journey: Journey }) {
           {title}
         </Text>
         <Ionicons name="chevron-forward" color={c.muted} size={14} />
-      </GlassPressable>
+      </Pressable>
 
       {open && (
         <Modal transparent onRequestClose={close} animationType={reduceMotion ? 'none' : 'fade'}>
@@ -116,17 +115,16 @@ export function JourneyMap({ journey }: { journey: Journey }) {
 const useStyles = themed((c) =>
   StyleSheet.create({
     route: {
-      alignSelf: 'flex-end',
+      alignSelf: 'flex-start',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
       maxWidth: '100%',
-      paddingLeft: 13,
+      paddingLeft: 6,
       paddingRight: 6,
-      paddingVertical: 10,
-      borderRadius: 24,
+      minHeight: 44,
     },
-    name: { fontSize: 13, fontWeight: '600', color: c.text, flexShrink: 1 },
+    name: { fontSize: 14, fontWeight: '600', color: c.text, flexShrink: 1 },
     shade: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: c.overlay, padding: 16 },
     map: {
       backgroundColor: c.bg,

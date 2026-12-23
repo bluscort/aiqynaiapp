@@ -10,7 +10,7 @@ import { Izyumchik } from './izyumchik';
 import { Control } from './Control';
 import { RewardCount } from './RewardCount';
 
-export function FittingRoom({ outfit, size }: { outfit?: Outfit; size: number }) {
+export function FittingRoom({ outfit, size, armed }: { outfit?: Outfit; size: number; armed?: boolean }) {
   const c = useColors();
   return (
     <View pointerEvents="none" style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
@@ -20,7 +20,7 @@ export function FittingRoom({ outfit, size }: { outfit?: Outfit; size: number })
         <Path d="M48 42L41 35 M54 37L50 28 M40 49L33 46 M156 146L162 140 M161 151L168 149 M170 69V78 M166 73L174 73 M43 155L49 162 M42 162L49 155"
           stroke={c.muted} strokeWidth={1.8} strokeLinecap="round" fill="none" />
       </Svg>
-      <Izyumchik size={size} mood="happy" outfit={outfit} />
+      <Izyumchik size={size} mood="happy" outfit={outfit} fighter={armed ? 'user' : undefined} />
     </View>
   );
 }

@@ -1,13 +1,12 @@
-import { GlassIconButton } from '@/components/Glass';
 import { Control, IconButton } from '@/components/Control';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Keyboard, StyleSheet, Text, View, useWindowDimensions, type TextInputInstance } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, View, useWindowDimensions, type TextInputInstance } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
-import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, interpolate, useAnimatedStyle, useSharedValue, withTiming, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatInput } from '@/components/ChatInput';
-import { BottomShade, useTabInset } from '@/components/PagerIndicator';
+import { EdgeShade, useTabInset } from '@/components/PagerIndicator';
 import { ChatThread, type ChatMessage } from '@/components/ChatThread';
 import { QuestButton } from '@/components/story/QuestButton';
 import { Landscape } from '@/components/story/Landscape';
@@ -22,6 +21,7 @@ import { useVoiceInput, type VoiceError } from '@/hooks/useVoiceInput';
 import { useLang, useT, type StringKey } from '@/i18n';
 import { isAIConfigured, isAbortError, streamChat, type ChatTurn } from '@/lib/ai';
 import { ensureAIConsent } from '@/lib/consent';
+import { flipMultiplier } from '@/lib/catchGame';
 import { todayKey } from '@/lib/date';
 import { FREE_DAILY_QUESTIONS, questionsLeft } from '@/lib/subscription';
 import { universityFacts } from '@/lib/uniKnowledge';
@@ -30,6 +30,7 @@ import { themed, useColors } from '@/theme';
 
 /** Space between the top of the keyboard and the message field. */
 const KEYBOARD_GAP = 10;
+const CHAT_HEADER = 60;
 
 let msgSeq = 0;
 const newId = () => `m${Date.now().toString(36)}${(msgSeq++).toString(36)}`;
@@ -259,25 +260,29 @@ export function HomeScreen({
       <View style={styles.flex} onLayout={(e) => ragdoll.layout('home', e)}>
         {heroInteractive && (
           <View style={styles.journey} pointerEvents="box-none">
-            <GlassIconButton icon="game-controller-outline" label={t('catchGame')} onPress={ragdoll.startGame} />
             <View style={styles.flex} pointerEvents="box-none">
               <JourneyMap journey={journey} />
             </View>
+            <Pressable accessibilityRole="button" accessibilityLabel={t('catchGame')} onPress={ragdoll.startGame}
+              style={({ pressed }) => [styles.gamepad, pressed && { opacity: 0.65 }]}>
+              <Ionicons name="game-controller-outline" size={25} color={colors.text} />
+            </Pressable>
           </View>
         )}
         {chatOpen && (
           <Animated.View style={[StyleSheet.absoluteFill, { bottom: -composerHeight }, chatLayer]}>
-            <View style={styles.chatHeader} pointerEvents="box-none">
-              <View pointerEvents="none" style={styles.chatEdge} />
-              <IconButton icon="close" label={t('endDialog')} size={40} onPress={closeChat} />
-            </View>
             <ChatThread
               messages={messages}
+              topInset={CHAT_HEADER}
               bottomInset={composerHeight}
               drafting={!!input}
               keyboardOffset={keyboardOffset}
               onSuggestion={(s) => void send(s)}
             />
+            <View style={styles.chatHeader} pointerEvents="box-none">
+              <EdgeShade edge="header" depth={CHAT_HEADER} />
+              <IconButton icon="close" label={t('endDialog')} size={40} onPress={closeChat} />
+            </View>
           </Animated.View>
         )}
 
@@ -331,7 +336,15 @@ export function HomeScreen({
                       : t('catchNow')}
               </Text>
               {round.phase === 'ready' && <Text style={styles.record}>{t('catchRules')}</Text>}
-              <Text style={styles.record}>{t('catchScore', { n: round.score, best })}</Text>
+              <View style={styles.scoreRow}>
+                <Text style={styles.record}>{t('catchScore', { n: round.score, best })}</Text>
+                {round.flips > 0 && (
+                  <Animated.View key={round.flips} entering={ZoomIn.duration(150)} style={styles.combo}>
+                    <Ionicons name="refresh" color={colors.primaryText} size={15} style={{ transform: [{ scaleX: round.direction }] }} />
+                    <Text style={styles.multiplier}>{t('catchFlip')} ×{flipMultiplier(round.flips)}</Text>
+                  </Animated.View>
+                )}
+              </View>
             </View>
             <Control
               onPress={ragdoll.reset}
@@ -352,7 +365,7 @@ export function HomeScreen({
         offset={{ closed: 0, opened: keyboardOffset }}
       >
         <View pointerEvents="none" style={[StyleSheet.absoluteFill, { bottom: -composerBottom }]}>
-          <BottomShade depth={composerBottom + composerHeight} composer />
+          <EdgeShade depth={composerBottom + composerHeight} edge="composer" />
         </View>
         {(notice || voice.state !== 'idle') && (
           <Text style={styles.notice}>
@@ -392,11 +405,15 @@ const useStyles = themed((colors) =>
   StyleSheet.create({
     flex: { flex: 1 },
     journey: { position: 'absolute', top: 0, right: 14, left: 14, flexDirection: 'row', gap: 10, alignItems: 'center' },
+    gamepad: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     heroTop: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 24 },
     heroBottom: { flex: 1, justifyContent: 'flex-start', alignItems: 'center', paddingHorizontal: 24 },
     ragdollBar: { position: 'absolute', flexDirection: 'row', left: 14, right: 14, top: 2, alignItems: 'center', gap: 10 },
     hint: { flex: 1, backgroundColor: colors.surface, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 24 },
     ragdollHint: { color: colors.text, fontSize: 14, fontWeight: '600', textAlign: 'center' },
+    scoreRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: 8 },
+    combo: { flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 3, borderRadius: 14, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: colors.primary },
+    multiplier: { color: colors.primaryText, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
     record: { color: colors.muted, fontSize: 12, marginTop: 3, textAlign: 'center', fontVariant: ['tabular-nums'] },
     ragdollReset: { width: 42, height: 42, justifyContent: 'center', alignItems: 'center', borderRadius: 22 },
     bubble: { backgroundColor: colors.surface, borderRadius: 24, paddingHorizontal: 21, paddingVertical: 15, maxWidth: 305, marginBottom: 19 },
@@ -419,12 +436,7 @@ const useStyles = themed((colors) =>
     satietyText: { color: colors.text, fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
     preview: { color: colors.text, fontSize: 11, fontWeight: '700' },
     chatWash: { ...StyleSheet.absoluteFill, backgroundColor: colors.veil },
-    chatHeader: { height: 60, zIndex: 1, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 16 },
-    chatEdge: {
-      ...StyleSheet.absoluteFill,
-      bottom: -14,
-      backgroundImage: `linear-gradient(180deg, ${colors.bg} 81%, ${colors.bg}00)`,
-    },
+    chatHeader: { position: 'absolute', top: 0, left: 0, right: 0, height: CHAT_HEADER, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: 16 },
     notice: { color: colors.text, fontSize: 12, textAlign: 'center', paddingHorizontal: 24, paddingTop: 4 },
   }),
 );

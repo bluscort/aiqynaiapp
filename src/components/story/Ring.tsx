@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Ellipse, Path } from 'react-native-svg';
 import type { Fighter } from '@/lib/duel';
+import type { WeaponId } from '@/lib/wardrobe';
 import { Izyumchik } from '../izyumchik';
 import { journeyFromXp } from '@/lib/progression';
 import { useUserStore } from '@/store/userStore';
@@ -21,14 +22,14 @@ import { Landscape } from './Landscape';
 
 function Corner({
   side,
-  humanOpponent,
+  opponentWeapon,
   winner,
   time,
   size,
   gap,
 }: {
   side: Fighter;
-  humanOpponent?: boolean;
+  opponentWeapon?: WeaponId;
   winner: Fighter | null;
   time: SharedValue<number>;
   size: number;
@@ -36,15 +37,15 @@ function Corner({
 }) {
   const direction = side === 'user' ? 1 : -1;
   const attack = side === winner;
-  const punch = useDerivedValue(() => {
+  const strike = useDerivedValue(() => {
     if (!winner) return 0;
     return attack
       ? interpolate(time.value, [0, 0.13, 0.25, 0.33, 0.61, 1], [0, -0.16, 1, 0.96, 0, 0])
       : interpolate(time.value, [0, 0.25, 0.34, 0.56, 0.66, 0.83, 1], [0, 0, -1, -0.26, -0.41, 0.08, 0]);
   });
   const move = useAnimatedStyle(() => {
-    const hit = punch.value;
-    const distance = attack ? gap - size * 0.53 : size * 0.21;
+    const hit = strike.value;
+    const distance = attack ? gap - size * 0.82 : size * 0.21;
     return {
       zIndex: attack ? 2 : 1,
       transform: [
@@ -58,18 +59,22 @@ function Corner({
   const styles = useStyles();
   return (
     <Animated.View style={[styles.corner, move]}>
-      <Izyumchik mood="happy" fighter={humanOpponent ? 'user' : side} outfit={side === 'bot' ? {} : undefined} size={size} strike={punch} />
+      <Izyumchik mood="happy" fighter={opponentWeapon ? 'user' : side}
+        outfit={opponentWeapon ? { weapons: opponentWeapon } : undefined} size={size} strike={strike} />
     </Animated.View>
   );
 }
 
-export const Ring = memo(function Ring({ winner = null, lobby = false, humanOpponent = false }: { winner?: Fighter | null; lobby?: boolean; humanOpponent?: boolean }) {
+export const Ring = memo(function Ring({ winner = null, lobby = false, opponentWeapon }: {
+  winner?: Fighter | null; lobby?: boolean; opponentWeapon?: WeaponId;
+}) {
   const { width, height } = useWindowDimensions();
   const styles = useStyles();
   const c = useColors();
   const journey = journeyFromXp(useUserStore((s) => s.xp));
   const arenaHeight = Math.min(width * 0.61, Math.max(120, height * (lobby ? 0.29 : height < 740 ? 0.2 : 0.25)));
   const size = Math.min(width * 0.4, arenaHeight * 0.75);
+  const burstSize = size * 0.34;
   const gap = width * 0.42;
   const still = useReducedMotion();
   const time = useSharedValue(0);
@@ -105,11 +110,11 @@ export const Ring = memo(function Ring({ winner = null, lobby = false, humanOppo
         ))}
       </Svg>
       <Corner side="user" winner={winner} time={time} size={size} gap={gap} />
-      <Corner side="bot" humanOpponent={humanOpponent} winner={winner} time={time} size={size} gap={gap} />
+      <Corner side="bot" opponentWeapon={opponentWeapon} winner={winner} time={time} size={size} gap={gap} />
       {winner && (
         <>
-          <Animated.View style={[styles.burst, burst]}>
-            <Svg width={72} height={72} viewBox="0 0 72 72">
+          <Animated.View style={[styles.burst, { top: arenaHeight * 0.47 - burstSize / 2 }, burst]}>
+            <Svg width={burstSize} height={burstSize} viewBox="0 0 72 72">
               <Path
                 d="M34 2L41 20 60 9 53 27 71 35 52 41 63 60 42 53 35 70 27 51 7 62 18 41 1 32 21 26 11 9 30 20Z"
                 fill={c.surface2}
@@ -143,7 +148,7 @@ const useStyles = themed((c) =>
       transform: [{ scaleY: 0.98 }],
     },
     corner: { position: 'absolute', bottom: '11%' },
-    burst: { position: 'absolute', top: '27%', zIndex: 3 },
+    burst: { position: 'absolute', zIndex: 3 },
     reward: {
       position: 'absolute',
       top: '13%',

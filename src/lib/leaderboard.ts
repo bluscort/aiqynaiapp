@@ -1,5 +1,6 @@
 import type { Question } from '@/data/questions';
 import { levelFromXp } from '@/lib/format';
+import { weaponFor, type WeaponId } from '@/lib/wardrobe';
 import { useUserStore } from '@/store/userStore';
 import { ENDPOINT, authHeaders } from './ai';
 
@@ -92,6 +93,7 @@ export interface OnlineDuel {
   outgoing: boolean;
   opponent: string;
   opponentId: string;
+  opponentWeapon?: WeaponId | null;
   timeLeft: number;
   turn: number;
   question: (Omit<Question, 'id' | 'answer'> & { answer?: number }) | null;
@@ -115,7 +117,10 @@ export async function requestDuel(command: DuelCommand) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6000);
   try {
-    return (await call<{ match: OnlineDuel | null }>('duel', command, controller.signal)).match;
+    const payload = command.command === 'invite' || command.command === 'accept'
+      ? { ...command, weapon: weaponFor(useUserStore.getState().outfit.weapons) }
+      : command;
+    return (await call<{ match: OnlineDuel | null }>('duel', payload, controller.signal)).match;
   } finally {
     clearTimeout(timer);
   }

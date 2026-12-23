@@ -1,8 +1,25 @@
-export const slots = ['tops', 'hats', 'shoes', 'glasses'] as const;
+export const slots = ['tops', 'hats', 'shoes', 'glasses', 'weapons'] as const;
 export type Slot = typeof slots[number];
 
-function piece<const Id extends string>(id: Id, slot: Slot, cost: number, ru: string, kk: string, en: string) {
+function piece<const Id extends string, S extends Slot>(id: Id, slot: S, cost: number, ru: string, kk: string, en: string) {
   return { id, slot, cost, ru, kk, en };
+}
+
+export const defaultWeapon = 'sugar';
+const weapons = [
+  piece(defaultWeapon, 'weapons', 0, 'Сахарный меч', 'Қант семсері', 'Sugar sword'),
+  piece('rapier', 'weapons', 45, 'Мятная шпага', 'Жалбыз шпагасы', 'Mint rapier'),
+  piece('axe', 'weapons', 120, 'Топорик «Вишня»', 'Шие балтасы', 'Cherry axe'),
+  piece('mallet', 'weapons', 280, 'Зефирный молот', 'Зефир балғасы', 'Marshmallow mallet'),
+  piece('saber', 'weapons', 550, 'Лимонная сабля', 'Лимон қылышы', 'Lemon saber'),
+  piece('trident', 'weapons', 950, 'Трезубец «Черника»', 'Қаражидек үштісі', 'Blueberry trident'),
+  piece('lollipop', 'weapons', 1600, 'Булава «Леденец»', 'Кәмпит шоқпары', 'Lollipop mace'),
+];
+export type WeaponId = typeof weapons[number]['id'];
+
+/** Old saves, unequipped slots and unknown opponent gear all use the free sword. */
+export function weaponFor(id: unknown): WeaponId {
+  return weapons.find(item => item.id === id)?.id ?? defaultWeapon;
 }
 
 // Stable inventory ids. Translations, artwork and prices may change independently.
@@ -27,6 +44,7 @@ export const collection = [
   piece('hearts', 'glasses', 240, 'Сердечки', 'Жүрек', 'Hearts'),
   piece('pilot', 'glasses', 640, 'Авиаторы', 'Авиатор', 'Aviators'),
   piece('visor', 'glasses', 1650, 'Визор', 'Визор', 'Visor'),
+  ...weapons,
 ];
 
 export type Piece = typeof collection[number];
@@ -38,11 +56,13 @@ export interface Wardrobe {
   outfit: Outfit;
 }
 
+export const ownsItem = (owned: ItemId[], id: ItemId) => id === defaultWeapon || owned.includes(id);
+
 /** Previewing is free. Only an explicit purchase can add an item and spend stars. */
 export function changeOutfit(s: Wardrobe, id: ItemId, action: 'buy' | 'wear' | 'remove'): Wardrobe | null {
   const item = collection.find(i => i.id === id);
   if (!item) return null;
-  const has = s.owned.includes(id);
+  const has = ownsItem(s.owned, id);
   const outfit = { ...s.outfit };
   if (action === 'buy') {
     if (has || s.coins < item.cost) return null;
@@ -50,8 +70,8 @@ export function changeOutfit(s: Wardrobe, id: ItemId, action: 'buy' | 'wear' | '
     return { coins: s.coins - item.cost, owned: [...s.owned, id], outfit };
   }
   if (!has) return null;
-  if (action === 'remove') {
-    if (outfit[item.slot] !== id) return null;
+  if (action === 'remove' || id === defaultWeapon) {
+    if (action === 'remove' && outfit[item.slot] !== id) return null;
     delete outfit[item.slot];
   } else {
     outfit[item.slot] = id;

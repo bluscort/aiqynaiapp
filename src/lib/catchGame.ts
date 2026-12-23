@@ -3,27 +3,53 @@
 export type CatchGame = {
   phase: 'ready' | 'held' | 'air' | 'miss';
   score: number;
+  flips: number;
+  direction: number;
+  rotation: number;
+  pendingBonus: number;
   startY: number;
   eligible: boolean;
   miss: 'wall' | 'floor' | null;
 };
 
-export const newGame: CatchGame = { phase: 'ready', score: 0, startY: 0, eligible: false, miss: null };
+export const newGame: CatchGame = {
+  phase: 'ready', score: 0, startY: 0, eligible: false, miss: null,
+  flips: 0, direction: 0, rotation: 0, pendingBonus: 0,
+};
+
+export const flipMultiplier = (flips: number) => (Math.max(1, flips) + 4) / 5;
 
 export function grab(game: CatchGame): CatchGame {
-  const scored = game.phase === 'air' && game.eligible;
-  return { ...newGame, phase: 'held', score: game.phase === 'miss' ? 0 : game.score + Number(scored) };
+  const points = game.phase === 'air' && game.eligible ? 1 + game.pendingBonus : 0;
+  return {
+    ...newGame, phase: 'held', flips: game.flips, direction: game.direction,
+    score: game.phase === 'miss' ? 0 : Math.round((game.score + points) * 10) / 10,
+  };
 }
 
 export function toss(game: CatchGame, y: number, vy: number): CatchGame {
-  return { ...game, phase: 'air', startY: vy < -250 ? y : -Infinity, eligible: false };
+  return { ...game, phase: 'air', startY: vy < -250 ? y : -Infinity, eligible: false, rotation: 0, pendingBonus: 0 };
 }
 
-export function trackToss(game: CatchGame, y: number, wall: boolean, floor: boolean): CatchGame {
+const turn = 2 * Math.PI;
+
+export function trackToss(game: CatchGame, y: number, wall: boolean, floor: boolean, deltaSpin = 0): CatchGame {
   if (game.phase !== 'air') return game;
-  if (wall || floor) return { ...game, phase: 'miss', miss: wall ? 'wall' : 'floor', eligible: false };
-  if (!game.eligible && game.startY - y >= 30) return { ...game, eligible: true };
-  return game;
+  if (wall || floor) return { ...newGame, score: game.score, phase: 'miss', miss: wall ? 'wall' : 'floor' };
+  if (game.startY === -Infinity) return game;
+  const eligible = game.eligible || game.startY - y >= 30;
+  if (!deltaSpin && eligible === game.eligible) return game;
+  // Count uninterrupted turns in either direction. A reversal loses the
+  // partial arc, while completed flips stay in the combo until a miss.
+  let rotation = (game.rotation * deltaSpin < 0 ? 0 : game.rotation) + deltaSpin;
+  let { flips, direction, pendingBonus } = game;
+  while (eligible && Math.abs(rotation) >= turn) {
+    direction = Math.sign(rotation);
+    rotation -= direction * turn;
+    flips++;
+    pendingBonus += flipMultiplier(flips);
+  }
+  return { ...game, eligible, rotation, flips, direction, pendingBonus };
 }
 
 export type TouchSample = { x: number; y: number; time: number };

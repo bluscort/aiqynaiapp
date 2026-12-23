@@ -5,7 +5,7 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PanResponder, type LayoutChangeEvent } from 'react-native';
 import { useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
-import { advance, clamp, gripAt, hang, jolt, newPlush, pinOffset, relaxed, type Grip } from '@/lib/plush';
+import { advance, clamp, gripAt, hang, jolt, newPlush, relaxed, throwSpin, type Grip } from '@/lib/plush';
 
 const RECORD_KEY = 'izyumchik.catch.best';
 
@@ -28,8 +28,12 @@ export function useRagdoll(size: number) {
       .catch(() => {});
   }, []);
   const update = useCallback((next: CatchGame) => {
-    if (next === game.current) return;
+    const prev = game.current;
+    if (next === prev) return;
     game.current = next;
+    // Fractional rotation is sampled at 120 Hz. Publish only visible changes.
+    if (next.phase === prev.phase && next.flips === prev.flips && next.score === prev.score) return;
+    if (next.flips > prev.flips) void Haptics.selectionAsync();
     setRound(next);
     if (next.score > record.current) {
       setBest(next.score);
@@ -116,8 +120,9 @@ export function useRagdoll(size: number) {
           hang(p, drag.current.pin, tick, w, h, size);
           continue;
         }
+        const previousSpin = p.spin;
         const result = advance(p, tick, w, h, size);
-        update(trackToss(game.current, p.y, result.wall, result.floor));
+        update(trackToss(game.current, p.y, result.wall, result.floor, p.spin - previousSpin));
         resting = result.resting;
         if (result.speed > 180 && time - lastImpact.current > 70) {
           lastImpact.current = time;
@@ -238,9 +243,7 @@ export function useRagdoll(size: number) {
       const v = throwVelocity(cancelled ? [] : drag.current.samples, Date.now());
       p.vx = v.vx;
       p.vy = v.vy;
-      const arm = pinOffset(p, drag.current.pin, size);
-      const torque = (arm.x * p.vy - arm.y * p.vx) / (size * 48);
-      p.omega = clamp(p.omega + torque + p.vx / 280, 14);
+      p.omega = throwSpin(p, drag.current.pin, size);
       drag.current = null;
       update(toss(game.current, p.y, p.vy));
       startLoop();

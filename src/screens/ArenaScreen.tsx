@@ -1,6 +1,7 @@
 import { Control } from '@/components/Control';
 import { useTabInset } from '@/components/PagerIndicator';
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
@@ -17,11 +18,13 @@ import { useLang, useT, type StringKey } from '@/i18n';
 import { initials } from '@/lib/format';
 import { fetchBoard, isBoardAvailable, leaveBoard, reportRow, syncBoard, type Board, type BoardRow, type OnlineDuel } from '@/lib/leaderboard';
 import { buildBattleQuiz } from '@/lib/quiz';
+import { weaponFor, type WeaponId } from '@/lib/wardrobe';
 import { DUEL_REWARDS, useUserStore, type DuelOutcome } from '@/store/userStore';
 import { radius, themed, useColors } from '@/theme';
 
 function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => void }) {
   const tabInset = useTabInset();
+  const compact = useWindowDimensions().height < 740;
   const t = useT();
   const c = useColors();
   const styles = useStyles();
@@ -67,7 +70,7 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
     return (
       <ScrollView contentContainerStyle={[styles.lobby, { paddingBottom: tabInset }]} showsVerticalScrollIndicator={false}>
         <Animated.View entering={ZoomIn.duration(300)} style={styles.lobbyIntro}>
-          <Ionicons name={outcome ? 'trophy' : 'flash'} color={c.accent} size={30} />
+          {!compact && <Ionicons name={outcome ? 'trophy' : 'flash'} color={c.accent} size={30} />}
           <Text style={styles.lobbyTitle}>{t(outcome ? title[outcome] : 'battleTitle')}</Text>
           {duel && <Text style={styles.resultScore}>{duel.scores.user} : {duel.scores.bot}</Text>}
           <Text style={styles.lobbyText}>{t(outcome ? reward[outcome] : 'battleRules')}</Text>
@@ -78,7 +81,14 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
         <Ring lobby />
         <View style={styles.lobbyActions}>
           {!outcome && <Text style={styles.lobbyReward}>{t('battleRewards')}</Text>}
-          <QuestButton fight label={t(outcome ? 'playAgain' : 'startBattle')} onPress={start} />
+          <View style={[styles.actions, compact && styles.inlineActions]}>
+            <QuestButton fight label={t(outcome ? 'playAgain' : 'startBattle')} onPress={start} />
+            <Control style={styles.armory} onPress={() => router.push('/shop?slot=weapons')}>
+              <Ionicons name="bag-handle-outline" color={c.text} size={17} />
+              <Text style={styles.armoryLabel}>{t('weapons')}</Text>
+              {!compact && <Ionicons name="chevron-forward" color={c.muted} size={15} />}
+            </Control>
+          </View>
           <Text style={styles.record}>{t('record', { w: arena.wins, l: arena.losses, d: arena.draws })}</Text>
         </View>
       </ScrollView>
@@ -110,7 +120,7 @@ function Battle({ onPlayingChange }: { onPlayingChange: (playing: boolean) => vo
 
 // Both battle modes use the same tiles, scoreboard, hit timing and ring.
 function BattleRound({ index, count, text, correctIndex, selected, opponentChoice, revealed,
-  winner, remainingMs, userScore, opponentScore, status, answer, opponent, disabled }: {
+  winner, remainingMs, userScore, opponentScore, status, answer, opponent, opponentWeapon, disabled }: {
   index: number;
   count: number;
   text: QuestionText;
@@ -125,6 +135,7 @@ function BattleRound({ index, count, text, correctIndex, selected, opponentChoic
   status: string;
   answer: (i: number) => void;
   opponent?: string;
+  opponentWeapon?: WeaponId;
   disabled?: boolean;
 }) {
   const styles = useStyles();
@@ -193,7 +204,7 @@ function BattleRound({ index, count, text, correctIndex, selected, opponentChoic
         </View>
       </ScrollView>
       <Text accessibilityLiveRegion="polite" style={styles.botStatus}>{status}</Text>
-      <Ring winner={winner} humanOpponent={!!opponent} />
+      <Ring winner={winner} opponentWeapon={opponentWeapon} />
     </View>
   );
 }
@@ -208,6 +219,7 @@ function Versus({ match: m, online }: { match: OnlineDuel; online: Online }) {
   const tabInset = useTabInset();
   const pending = m.state === 'pending';
   const starting = m.state === 'playing';
+  const opponentWeapon = weaponFor(m.opponentWeapon);
   if (starting && m.question) {
     const status = m.revealed
       ? t(m.winner === 'user' ? 'yourHit' : m.winner ? 'duelHit' : 'bothMiss')
@@ -216,7 +228,7 @@ function Versus({ match: m, online }: { match: OnlineDuel; online: Online }) {
       <BattleRound index={m.turn} count={5} text={m.question[lang]} correctIndex={m.question.answer}
         selected={m.selected} opponentChoice={m.opponentChoice} revealed={m.revealed}
         winner={m.winner === 'opponent' ? 'bot' : m.winner} remainingMs={m.timeLeft}
-        userScore={m.score} opponentScore={m.opponentScore} opponent={m.opponent}
+        userScore={m.score} opponentScore={m.opponentScore} opponent={m.opponent} opponentWeapon={opponentWeapon}
         status={error ? t('duelOffline') : status} disabled={busy || !m.timeLeft}
         answer={choice => {
           void Haptics.selectionAsync();
@@ -243,7 +255,7 @@ function Versus({ match: m, online }: { match: OnlineDuel; online: Online }) {
         </>}
         {!!error && <Text style={styles.boardNotice}>{t('duelOffline')}</Text>}
       </View>
-      <Ring lobby humanOpponent />
+      <Ring lobby opponentWeapon={opponentWeapon} />
       <View style={styles.lobbyActions}>
         {(pending || starting) && <Text style={styles.lobbyText}>{t('battleRules')}</Text>}
         {pending && !m.outgoing && (
@@ -487,6 +499,10 @@ const useStyles = themed((c) => StyleSheet.create({
   lobbyTitle: { color: c.text, fontSize: 27, fontWeight: '900', textAlign: 'center' },
   lobbyText: { color: c.text, fontSize: 15, fontWeight: '600', textAlign: 'center', lineHeight: 21, maxWidth: 340 },
   lobbyActions: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 17, gap: 10 },
+  actions: { alignItems: 'center', justifyContent: 'center', gap: 10 },
+  inlineActions: { flexDirection: 'row', flexWrap: 'wrap' },
+  armory: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingHorizontal: 12, minHeight: 44, borderRadius: 22 },
+  armoryLabel: { color: c.text, fontSize: 15, fontWeight: '700' },
   lobbyReward: { color: c.muted, fontSize: 15, fontWeight: '800' },
   record: { color: c.muted, fontSize: 13, textAlign: 'center', fontWeight: '600' },
   resultScore: { color: c.text, fontSize: 32, fontWeight: '900', fontVariant: ['tabular-nums'] },
